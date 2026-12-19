@@ -1,0 +1,8 @@
+[run]
+source = app, ai, repositories, schemas
+omit =
+    */tests/*
+
+[report]
+show_missing = true
+skip_empty = true

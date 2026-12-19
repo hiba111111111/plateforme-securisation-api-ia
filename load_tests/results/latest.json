@@ -1,0 +1,190 @@
+{
+  "context": {
+    "date": "04/12/2026 16:04",
+    "machine": "Windows 11, 8 cœurs logiques, Python 3.12.10",
+    "model": "lxyuan/distilbert-base-multilingual-cased-sentiments-student",
+    "concurrency": 10,
+    "duration": 45.0,
+    "quota_limit": 10
+  },
+  "access_control": {
+    "ping": {
+      "requests": 2747,
+      "ok": 2747,
+      "non_2xx": 0,
+      "statuses": {
+        "200": 2747
+      },
+      "rps": 61.47,
+      "mean_ms": 61.43,
+      "p50_ms": 41.96,
+      "p95_ms": 150.97,
+      "p99_ms": 465.06,
+      "max_ms": 1868.0,
+      "server_mean_ms": 8.08,
+      "gateway_mean_ms": null,
+      "gateway_p95_ms": null,
+      "inference_mean_ms": null,
+      "inference_p95_ms": null,
+      "queue_mean_ms": null
+    },
+    "ping_protected": {
+      "requests": 2672,
+      "ok": 2672,
+      "non_2xx": 0,
+      "statuses": {
+        "200": 2672
+      },
+      "rps": 59.79,
+      "mean_ms": 103.49,
+      "p50_ms": 85.86,
+      "p95_ms": 209.84,
+      "p99_ms": 407.83,
+      "max_ms": 2150.12,
+      "server_mean_ms": 49.06,
+      "gateway_mean_ms": 22.61,
+      "gateway_p95_ms": 47.75,
+      "inference_mean_ms": null,
+      "inference_p95_ms": null,
+      "queue_mean_ms": null
+    }
+  },
+  "ai": {
+    "ai_unprotected": {
+      "requests": 280,
+      "ok": 280,
+      "non_2xx": 0,
+      "statuses": {
+        "200": 280
+      },
+      "rps": 6.2,
+      "mean_ms": 818.8,
+      "p50_ms": 785.18,
+      "p95_ms": 1090.34,
+      "p99_ms": 1273.34,
+      "max_ms": 1328.07,
+      "server_mean_ms": 800.79,
+      "gateway_mean_ms": null,
+      "gateway_p95_ms": null,
+      "inference_mean_ms": 83.23,
+      "inference_p95_ms": 135.54,
+      "queue_mean_ms": 711.77
+    },
+    "ai_protected": {
+      "requests": 262,
+      "ok": 262,
+      "non_2xx": 0,
+      "statuses": {
+        "200": 262
+      },
+      "rps": 5.8,
+      "mean_ms": 835.16,
+      "p50_ms": 793.03,
+      "p95_ms": 1134.91,
+      "p99_ms": 1377.08,
+      "max_ms": 1544.95,
+      "server_mean_ms": 812.46,
+      "gateway_mean_ms": 8.38,
+      "gateway_p95_ms": 11.42,
+      "inference_mean_ms": 81.34,
+      "inference_p95_ms": 120.38,
+      "queue_mean_ms": 712.68
+    }
+  },
+  "quota": {
+    "sent": 30,
+    "accepted_200": 10,
+    "rejected_429": 20,
+    "first_429_at": 11,
+    "mean_200_ms": 280.17,
+    "mean_429_ms": 15.96,
+    "retry_after_always_present": true,
+    "model_called_on_429": 0
+  },
+  "ramp": [
+    {
+      "concurrency": 1,
+      "requests": 328,
+      "ok": 328,
+      "non_2xx": 0,
+      "statuses": {
+        "200": 328
+      },
+      "rps": 11.31,
+      "mean_ms": 88.34,
+      "p50_ms": 74.87,
+      "p95_ms": 140.39,
+      "p99_ms": 214.42,
+      "max_ms": 390.41,
+      "server_mean_ms": 77.41,
+      "gateway_mean_ms": 4.93,
+      "gateway_p95_ms": 8.18,
+      "inference_mean_ms": 66.11,
+      "inference_p95_ms": 111.8,
+      "queue_mean_ms": 0.0
+    },
+    {
+      "concurrency": 5,
+      "requests": 331,
+      "ok": 331,
+      "non_2xx": 0,
+      "statuses": {
+        "200": 331
+      },
+      "rps": 11.09,
+      "mean_ms": 448.85,
+      "p50_ms": 431.67,
+      "p95_ms": 623.03,
+      "p99_ms": 743.62,
+      "max_ms": 856.27,
+      "server_mean_ms": 430.2,
+      "gateway_mean_ms": 7.44,
+      "gateway_p95_ms": 10.26,
+      "inference_mean_ms": 88.84,
+      "inference_p95_ms": 140.34,
+      "queue_mean_ms": 323.9
+    },
+    {
+      "concurrency": 10,
+      "requests": 344,
+      "ok": 344,
+      "non_2xx": 0,
+      "statuses": {
+        "200": 344
+      },
+      "rps": 11.43,
+      "mean_ms": 863.27,
+      "p50_ms": 838.83,
+      "p95_ms": 1096.44,
+      "p99_ms": 1255.0,
+      "max_ms": 1328.43,
+      "server_mean_ms": 840.02,
+      "gateway_mean_ms": 8.84,
+      "gateway_p95_ms": 11.56,
+      "inference_mean_ms": 86.04,
+      "inference_p95_ms": 125.47,
+      "queue_mean_ms": 734.64
+    },
+    {
+      "concurrency": 20,
+      "requests": 338,
+      "ok": 338,
+      "non_2xx": 0,
+      "statuses": {
+        "200": 338
+      },
+      "rps": 10.9,
+      "mean_ms": 1787.95,
+      "p50_ms": 1769.7,
+      "p95_ms": 2185.91,
+      "p99_ms": 2361.75,
+      "max_ms": 2424.31,
+      "server_mean_ms": 1754.18,
+      "gateway_mean_ms": 15.41,
+      "gateway_p95_ms": 98.35,
+      "inference_mean_ms": 90.08,
+      "inference_p95_ms": 153.29,
+      "queue_mean_ms": 1636.37
+    }
+  ]
+}

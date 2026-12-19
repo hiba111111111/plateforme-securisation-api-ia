@@ -1,0 +1,7 @@
+# Portail Streamlit — environnement séparé du backend (communication HTTP uniquement)
+streamlit==1.41.1
+pandas==2.2.3
+httpx==0.28.1
+
+# Tests du portail
+pytest==8.3.4

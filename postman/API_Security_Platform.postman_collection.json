@@ -1,0 +1,2861 @@
+{
+  "info": {
+    "name": "API Security Platform — Projet 05",
+    "description": "Scénario complet : authentification, clés API, service IA, quotas (429), RBAC, accès horizontal/vertical, révocations. Chaque requête vérifie le code HTTP, le format JSON unifié et les en-têtes de sécurité.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "consumerId",
+      "value": ""
+    },
+    {
+      "key": "consumerToken",
+      "value": ""
+    },
+    {
+      "key": "consumerRefresh",
+      "value": ""
+    },
+    {
+      "key": "devToken",
+      "value": ""
+    },
+    {
+      "key": "devRefresh",
+      "value": ""
+    },
+    {
+      "key": "oldDevRefresh",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "appId",
+      "value": ""
+    },
+    {
+      "key": "apiKey",
+      "value": ""
+    },
+    {
+      "key": "keyId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Santé",
+      "item": [
+        {
+          "name": "Santé de l'API",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('runId')) pm.collectionVariables.set('runId', Date.now().toString(36));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Authentification",
+      "item": [
+        {
+          "name": "Inscription consommateur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"conso-{{runId}}@demo.io\",\n  \"full_name\": \"Conso Postman\",\n  \"password\": \"Postman-Passw0rd\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test('Rôle consumer, pas de mot de passe renvoyé', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.role).to.eql('consumer');",
+                  "  pm.expect(JSON.stringify(d)).to.not.include('password');",
+                  "});",
+                  "pm.collectionVariables.set('consumerId', pm.response.json().data.id);",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscription — e-mail déjà utilisé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"conso-{{runId}}@demo.io\",\n  \"full_name\": \"Doublon\",\n  \"password\": \"Postman-Passw0rd\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+                  "pm.test('Code erreur EMAIL_ALREADY_EXISTS', () => pm.expect(pm.response.json().error.code).to.eql('EMAIL_ALREADY_EXISTS'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscription — mot de passe faible",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"weak-{{runId}}@demo.io\",\n  \"full_name\": \"Weak\",\n  \"password\": \"abc\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.expect(pm.response.code).to.be.oneOf([422]));",
+                  "pm.test('Code erreur VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Détails par champ', () => pm.expect(pm.response.json().error.details[0].field).to.eql('password'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscription — rôle admin refusé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"evil-{{runId}}@demo.io\",\n  \"full_name\": \"Evil\",\n  \"password\": \"Postman-Passw0rd\",\n  \"role\": \"admin\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.expect(pm.response.code).to.be.oneOf([422]));",
+                  "pm.test('Code erreur VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscription développeur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"dev-{{runId}}@demo.io\",\n  \"full_name\": \"Dev Postman\",\n  \"password\": \"Postman-Passw0rd\",\n  \"role\": \"developer\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion — mot de passe incorrect",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"conso-{{runId}}@demo.io\",\n  \"password\": \"Wrong-Passw0rd\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('Code erreur INVALID_CREDENTIALS', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_CREDENTIALS'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion — e-mail inconnu (même réponse)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody-{{runId}}@demo.io\",\n  \"password\": \"Postman-Passw0rd\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('Code erreur INVALID_CREDENTIALS', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_CREDENTIALS'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion consommateur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"conso-{{runId}}@demo.io\",\n  \"password\": \"Postman-Passw0rd\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Jetons et expiration', () => {",
+                  "  pm.expect(d.token_type).to.eql('bearer');",
+                  "  pm.expect(d.expires_in).to.be.above(0);",
+                  "});",
+                  "pm.test('Réponse non mise en cache', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.collectionVariables.set('consumerToken', d.access_token);",
+                  "pm.collectionVariables.set('consumerRefresh', d.refresh_token);",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion développeur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"dev-{{runId}}@demo.io\",\n  \"password\": \"Postman-Passw0rd\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.collectionVariables.set('devToken', pm.response.json().data.access_token);",
+                  "pm.collectionVariables.set('devRefresh', pm.response.json().data.refresh_token);",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profil (JWT valide)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Permissions du consommateur', () => {",
+                  "  const p = pm.response.json().data.permissions;",
+                  "  pm.expect(p).to.include('key:create:own');",
+                  "  pm.expect(p).to.not.include('logs:read:own');",
+                  "});",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profil sans jeton",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('Code erreur UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profil avec jeton falsifié",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('Code erreur INVALID_TOKEN', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_TOKEN'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.upsert({key: 'Authorization', value: 'Bearer ' + 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwicm9sZSI6ImFkbWluIn0.forged'});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renouvellement (rotation)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{devRefresh}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Nouveau refresh token', () => pm.expect(d.refresh_token).to.not.eql(pm.collectionVariables.get('devRefresh')));",
+                  "pm.collectionVariables.set('oldDevRefresh', pm.collectionVariables.get('devRefresh'));",
+                  "pm.collectionVariables.set('devRefresh', d.refresh_token);",
+                  "pm.collectionVariables.set('devToken', d.access_token);",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réutilisation d'un refresh token consommé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Détection de vol : toute la famille de jetons est révoquée.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{oldDevRefresh}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('Code erreur INVALID_REFRESH_TOKEN', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_REFRESH_TOKEN'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Applications & clés",
+      "item": [
+        {
+          "name": "Créer une application",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman App {{runId}}\",\n  \"description\": \"Collection de tests\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Plan Free et quota par défaut', () => {",
+                  "  pm.expect(d.plan).to.eql('free');",
+                  "  pm.expect(d.quota.per_minute).to.eql(10);",
+                  "});",
+                  "pm.collectionVariables.set('appId', d.id);",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une application — nom déjà utilisé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman App {{runId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+                  "pm.test('Code erreur APP_NAME_EXISTS', () => pm.expect(pm.response.json().error.code).to.eql('APP_NAME_EXISTS'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une application — plan imposé refusé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hack {{runId}}\",\n  \"plan\": \"enterprise\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.expect(pm.response.code).to.be.oneOf([422]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Générer une clé API",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "keys"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"application_id\": \"{{appId}}\",\n  \"name\": \"postman\",\n  \"expires_in_days\": 30\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Clé affichée une fois, format sk_', () => {",
+                  "  pm.expect(d.api_key).to.match(/^sk_[0-9a-f]{8}_[A-Za-z0-9_-]{43}$/);",
+                  "  pm.expect(d.api_key.startsWith(d.key.prefix)).to.be.true;",
+                  "});",
+                  "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.collectionVariables.set('apiKey', d.api_key);",
+                  "pm.collectionVariables.set('keyId', d.key.id);",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister mes clés (préfixe uniquement)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "keys"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('La clé complète n\\'est jamais réaffichée', () => {",
+                  "  pm.expect(pm.response.text()).to.not.include(pm.collectionVariables.get('apiKey'));",
+                  "  pm.expect(pm.response.text()).to.not.include('key_hash');",
+                  "});",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accès horizontal — lire l'application d'autrui",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{devToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/apps/{{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "apps",
+                "{{appId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test('Code erreur APPLICATION_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('APPLICATION_NOT_FOUND'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accès horizontal — révoquer la clé d'autrui",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{devToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/keys/{{keyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "keys",
+                "{{keyId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test('Code erreur KEY_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('KEY_NOT_FOUND'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Service IA (clé API)",
+      "item": [
+        {
+          "name": "Analyse sans clé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ai/sentiment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ai",
+                "sentiment"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Ce service est excellent !\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('Code erreur API_KEY_MISSING', () => pm.expect(pm.response.json().error.code).to.eql('API_KEY_MISSING'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Analyse avec clé invalide",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ai/sentiment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ai",
+                "sentiment"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Ce service est excellent !\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('Code erreur INVALID_API_KEY', () => pm.expect(pm.response.json().error.code).to.eql('INVALID_API_KEY'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.upsert({key: 'X-API-Key', value: 'sk_00000000_' + 'a'.repeat(43)});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Analyse avec JWT au lieu d'une clé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ai/sentiment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ai",
+                "sentiment"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Ce service est excellent !\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Analyse de sentiment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ai/sentiment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ai",
+                "sentiment"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Ce service est excellent, je recommande !\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Prédiction avec ses limites', () => {",
+                  "  pm.expect(['positive','neutral','negative']).to.include(d.label);",
+                  "  pm.expect(d.confidence).to.be.within(0, 1);",
+                  "  pm.expect(d).to.have.property('is_uncertain');",
+                  "  pm.expect(d.limitations).to.be.an('array').that.is.not.empty;",
+                  "});",
+                  "pm.test('En-têtes de quota et de temps', () => {",
+                  "  pm.response.to.have.header('X-RateLimit-Remaining');",
+                  "  pm.expect(pm.response.headers.get('Server-Timing')).to.include('gateway');",
+                  "});",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Analyse — texte vide",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ai/sentiment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ai",
+                "sentiment"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"   \"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.expect(pm.response.code).to.be.oneOf([422]));",
+                  "pm.test('Code erreur VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Description du modèle (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ai/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ai",
+                "info"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Quotas & administration",
+      "item": [
+        {
+          "name": "Connexion administrateur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const isAdmin = pm.response.code === 200 && pm.response.json().data.user.role === 'admin';",
+                  "pm.test('Rôle admin (adminEmail doit être le ADMIN_EMAIL du .env)', () => pm.expect(isAdmin, 'le compte fourni n\\'est pas administrateur').to.be.true);",
+                  "if (!isAdmin) {",
+                  "  console.error('ARRÊT : adminEmail / adminPassword ne désignent pas le compte administrateur (ADMIN_EMAIL du .env). La suite dépend de ce compte.');",
+                  "  pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "  pm.collectionVariables.set('adminToken', pm.response.json().data.access_token);",
+                  "}",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Escalade verticale — consommateur modifie un quota",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/quotas/{{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "quotas",
+                "{{appId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"per_minute\": 9999,\n  \"per_hour\": 99999,\n  \"per_day\": 999999\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "pm.test('Code erreur FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quota incohérent refusé",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/quotas/{{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "quotas",
+                "{{appId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"per_minute\": 100,\n  \"per_hour\": 10,\n  \"per_day\": 1000\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.expect(pm.response.code).to.be.oneOf([422]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin : quota à 1 appel / minute",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/quotas/{{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "quotas",
+                "{{appId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"per_minute\": 1,\n  \"per_hour\": 100,\n  \"per_day\": 1000\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Appel (consomme le quota)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ai/sentiment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ai",
+                "sentiment"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Premier appel\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200/429', () => pm.expect(pm.response.code).to.be.oneOf([200, 429]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quota dépassé → 429",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ai/sentiment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ai",
+                "sentiment"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Deuxième appel\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 429', () => pm.expect(pm.response.code).to.be.oneOf([429]));",
+                  "pm.test('Code erreur QUOTA_EXCEEDED', () => pm.expect(pm.response.json().error.code).to.eql('QUOTA_EXCEEDED'));",
+                  "pm.test('Retry-After et X-RateLimit-Remaining = 0', () => {",
+                  "  pm.expect(Number(pm.response.headers.get('Retry-After'))).to.be.above(0);",
+                  "  pm.expect(pm.response.headers.get('X-RateLimit-Remaining')).to.eql('0');",
+                  "});",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin : rétablir le quota",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/quotas/{{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "quotas",
+                "{{appId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"per_minute\": 60,\n  \"per_hour\": 1000,\n  \"per_day\": 10000\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin : passer l'application en Pro",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/apps/{{appId}}/plan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "apps",
+                "{{appId}}",
+                "plan"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan\": \"pro\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Quota Pro appliqué', () => pm.expect(pm.response.json().data.quota.per_minute).to.eql(60));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin : vue d'ensemble",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "stats"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin : matrice RBAC",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/permissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "permissions"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Consommateur ⊂ développeur', () => {",
+                  "  const m = pm.response.json().data;",
+                  "  m.consumer.forEach(p => pm.expect(m.developer).to.include(p));",
+                  "});",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Rôles consommateur / développeur",
+      "item": [
+        {
+          "name": "Consommateur : usage résumé",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usage"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Pas de métriques techniques', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.detail_level).to.eql('summary');",
+                  "  pm.expect(d).to.not.have.property('latency_ms');",
+                  "});",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consommateur : historique refusé",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usage/logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usage",
+                "logs"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "pm.test('Code erreur FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consommateur : documentation refusée",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docs/openapi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docs",
+                "openapi"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consommateur : administration refusée",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "stats"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Développeur : métriques complètes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{devToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usage?period=day",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usage"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "day"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('detail_level full', () => pm.expect(pm.response.json().data.detail_level).to.eql('full'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Développeur : historique",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{devToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usage/logs?page_size=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usage",
+                "logs"
+              ],
+              "query": [
+                {
+                  "key": "page_size",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Développeur : contrat OpenAPI",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{devToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/docs/openapi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "docs",
+                "openapi"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Contient /ai/sentiment', () => pm.expect(Object.keys(pm.response.json().data.paths)).to.include('/api/v1/ai/sentiment'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consommateur : historique de son application (admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usage/logs?application_id={{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usage",
+                "logs"
+              ],
+              "query": [
+                {
+                  "key": "application_id",
+                  "value": "{{appId}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Aucun secret dans les journaux', () => {",
+                  "  const t = pm.response.text();",
+                  "  pm.expect(t).to.not.include(pm.collectionVariables.get('apiKey'));",
+                  "  pm.expect(t).to.not.include(pm.collectionVariables.get('consumerToken'));",
+                  "  pm.expect(t).to.not.include('Postman-Passw0rd');",
+                  "});",
+                  "pm.test('Les refus 429 sont tracés', () => {",
+                  "  const codes = pm.response.json().data.items.map(i => i.error_code);",
+                  "  pm.expect(codes).to.include('QUOTA_EXCEEDED');",
+                  "});",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Révocation & suspension",
+      "item": [
+        {
+          "name": "Révoquer la clé",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/keys/{{keyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "keys",
+                "{{keyId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Appel avec clé révoquée",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ai/sentiment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ai",
+                "sentiment"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Encore là ?\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('Code erreur API_KEY_REVOKED', () => pm.expect(pm.response.json().error.code).to.eql('API_KEY_REVOKED'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin : suspendre le consommateur",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/users/{{consumerId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{consumerId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": false,\n  \"reason\": \"Test Postman\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consommateur suspendu : JWT refusé immédiatement",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{consumerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('Code erreur TOKEN_REVOKED', () => pm.expect(pm.response.json().error.code).to.eql('TOKEN_REVOKED'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consommateur suspendu : connexion refusée",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"conso-{{runId}}@demo.io\",\n  \"password\": \"Postman-Passw0rd\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "pm.test('Code erreur ACCOUNT_DISABLED', () => pm.expect(pm.response.json().error.code).to.eql('ACCOUNT_DISABLED'));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin : réactiver le consommateur",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/users/{{consumerId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{consumerId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Déconnexion développeur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{devToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{devRefresh}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh après déconnexion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{devRefresh}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "pm.test('Réponse JSON au format unifié', () => {",
+                  "  if (pm.response.code === 204) return;",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property('success');",
+                  "  if (b.success) { pm.expect(b).to.have.property('data'); }",
+                  "  else { pm.expect(b.error).to.include.keys('code', 'message', 'details'); }",
+                  "});",
+                  "pm.test('En-têtes de sécurité et traçabilité', () => {",
+                  "  pm.response.to.have.header('X-Request-ID');",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

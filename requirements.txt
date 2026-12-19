@@ -1,0 +1,22 @@
+# --- Backend ---
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlalchemy==2.0.36
+pydantic-settings==2.7.1
+email-validator==2.2.0
+
+# --- Sécurité ---
+argon2-cffi==23.1.0
+PyJWT==2.10.1
+
+# --- IA ---
+# PyTorch CPU (plus léger) : pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1
+transformers==4.47.1
+
+# --- Tests ---
+pytest==8.3.4
+httpx==0.28.1
+
+# Couverture
+pytest-cov==6.0.0

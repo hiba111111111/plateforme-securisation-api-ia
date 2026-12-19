@@ -1,0 +1,12 @@
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+# Aucun fichier n'est téléversé par le portail
+maxUploadSize = 1
+
+[theme]
+primaryColor = "#2563EB"

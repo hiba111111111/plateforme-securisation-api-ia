@@ -1,0 +1,32 @@
+# Secrets — ne JAMAIS committer
+.env
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Base de données locale
+*.db
+*.sqlite3
+
+# Modèles IA téléchargés
+backend/ai/models_cache/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.venv-frontend/
+.coverage
+*.db-wal
+*.db-shm
+server.log
+.run/
