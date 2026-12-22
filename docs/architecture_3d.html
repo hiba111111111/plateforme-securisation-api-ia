@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture 3D de la plateforme</title>
+<meta name="claude:search" content="Maquette 3D interactive de l'architecture d'une plateforme qui sécurise un service d'IA : sept étages empilés, des clients jusqu'à la base de données et au modèle DistilBERT. On fait tourner la maquette, on clique sur chaque composant pour lire son rôle, et on anime le trajet d'une requête acceptée ou refusée (401, 403, 404, 429). Ressemble à une vue isométrique d'un bâtiment par couches, comme un schéma d'architecture logicielle en couches.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eef0);--mute:light-dark(#5b636b,#93a3a8);
+--teal:light-dark(#0b5d63,#5cc3c9);--rule:light-dark(#d9dde0,#24343a);
+--panel:light-dark(#f4f7f7,#121d20);--chip:light-dark(#ffffff,#e3efef);--red:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+header.band{padding-bottom:8px}
+h1{font:400 clamp(32px,4.4vw,50px)/1.05 "Libre Caslon Text",Georgia,serif;margin:0 0 10px}
+h2{font:400 26px/1.15 "Libre Caslon Text",Georgia,serif;margin:0 0 8px}
+header p{margin:0;max-width:70ch;color:var(--mute)}
+.wrap{max-width:1240px;margin:auto}
+main.wrap{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){main.wrap{grid-template-columns:minmax(0,1fr)}}
+
+/* scène 3D */
+.stage{position:relative;height:clamp(560px,78vh,860px);border:1px solid var(--rule);background:
+ radial-gradient(ellipse at 50% 85%,light-dark(#e6f0f0,#13262a),transparent 70%),var(--bg);
+ overflow:hidden;perspective:1700px;touch-action:none;cursor:grab;user-select:none}
+.stage.drag{cursor:grabbing}
+.world{position:absolute;left:50%;top:50%;width:620px;height:215px;margin:-107px 0 0 -310px;transform-style:preserve-3d}
+.floor{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s}
+.plate{position:absolute;inset:0;background:var(--f);border:1px solid color-mix(in srgb,var(--f) 60%,#000);padding:28px 10px 10px;transform-style:preserve-3d}
+.edge{position:absolute;background:color-mix(in srgb,var(--f) 70%,#000)}
+.e1{left:0;top:100%;width:100%;height:14px;transform-origin:top;transform:rotateX(-90deg)}
+.e2{left:100%;top:0;width:14px;height:100%;transform-origin:left;transform:rotateY(90deg);background:color-mix(in srgb,var(--f) 55%,#000)}
+.e3{left:0;top:0;width:100%;height:14px;transform-origin:top;transform:rotateX(90deg) translateY(-14px)}
+.e4{left:0;top:0;width:14px;height:100%;transform-origin:left;transform:rotateY(-90deg) translateX(-14px)}
+.tag{position:absolute;left:12px;top:6px;font:700 14px/1.2 Inter,sans-serif;color:#fff;letter-spacing:.01em}
+.tag i{font-style:normal;font-weight:400;opacity:.85}
+.chips{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px;height:100%}
+.chip{all:unset;box-sizing:border-box;background:var(--chip);color:#14161a;border-radius:4px;padding:6px 8px;
+ transform:translateZ(5px);box-shadow:3px 4px 0 color-mix(in srgb,var(--f) 55%,#000);cursor:pointer;display:flex;flex-direction:column;justify-content:center;
+ transition:background .25s,transform .25s,outline-color .25s;outline:2px solid transparent}
+.chip b{font:700 14px/1.2 Inter,sans-serif}.chip small{font-size:13px;line-height:1.2;color:#4b5359}
+.chip:hover,.chip:focus-visible{outline-color:var(--teal);transform:translateZ(9px)}
+.chip.sel{outline-color:#f2c94c;outline-width:3px}
+.chip.on{background:#9fe0da;transform:translateZ(14px)}
+.chip.stop{background:#ffc9c2;outline-color:var(--red);transform:translateZ(14px)}
+.pk{position:absolute;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--teal);
+ box-shadow:0 0 0 6px color-mix(in srgb,var(--teal) 25%,transparent);transition:transform .7s cubic-bezier(.5,0,.3,1),background .3s;opacity:0}
+.pk.show{opacity:1}.pk.bad{background:var(--red);box-shadow:0 0 0 6px color-mix(in srgb,var(--red) 25%,transparent)}
+.hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mute);pointer-events:none}
+.tools{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.tools button,.sc button{font:500 14px Inter,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+.tools button:focus-visible,.sc button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+label.gap{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);margin-top:10px}
+label.gap input{width:160px;accent-color:var(--teal)}
+
+/* panneau */
+aside{display:grid;gap:18px}
+.sc{display:flex;flex-wrap:wrap;gap:8px}
+.sc button.cur{background:var(--teal);color:#fff;border-color:var(--teal)}
+.sc button[data-k=ok]::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--teal);margin-right:7px}
+.sc button:not([data-k=ok]):not([data-k=admin])::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:7px}
+.box{background:var(--panel);border:1px solid var(--rule);padding:16px 18px}
+.box h3{margin:0 0 4px;font:600 18px/1.3 Inter,sans-serif}
+.box p{margin:6px 0}
+.meta{font-size:14px;color:var(--mute)}
+code{font:13px/1.4 ui-monospace,Consolas,monospace;background:light-dark(#e7eeee,#1a2c30);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+ol.steps{margin:8px 0 0;padding-left:22px}
+ol.steps li{margin:4px 0}
+ol.steps li.x{color:var(--red);font-weight:600}
+.res{margin-top:10px;font-weight:600}
+.res.bad{color:var(--red)}.res.good{color:var(--teal)}
+
+/* bas de page */
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:10px}
+.figs div{background:var(--bg);padding:16px}
+.figs b{display:block;font:400 34px/1.1 "Libre Caslon Text",Georgia,serif;color:var(--teal)}
+.figs span{font-size:14px;color:var(--mute)}
+footer{color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){.pk,.floor,.chip{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+ <h1>Architecture de la plateforme, étage par étage</h1>
+ <p>Chaque requête traverse le bâtiment de haut en bas : des clients jusqu'à la base et au modèle d'IA. Cliquez sur un composant pour lire son rôle, ou lancez un scénario pour voir où une requête passe et où elle est arrêtée.</p>
+</div></header>
+
+<main class="wrap band" style="padding-top:12px">
+ <section>
+  <div class="stage" id="stage" aria-label="Maquette 3D de l'architecture en 7 étages : clients, middleware passerelle, sécurité, routes, services, repositories, données et IA">
+   <div class="world" id="world"></div>
+   <div class="hint">Glisser pour tourner · flèches du clavier</div>
+   <div class="tools"><button id="top" type="button">Vue de dessus</button><button id="iso" type="button">Vue 3D</button></div>
+  </div>
+  <label class="gap" for="gap">Écarter les étages <input id="gap" type="range" min="80" max="190" value="128"></label>
+ </section>
+
+ <aside>
+  <div>
+   <h2>Suivre une requête</h2>
+   <div class="sc" id="sc"></div>
+  </div>
+  <div class="box" id="run" aria-live="polite">
+   <h3>Choisissez un scénario</h3>
+   <p>La bille part du client et s'arrête au premier contrôle qui refuse. Un refus coûte quelques millisecondes : le modèle n'est appelé que si tous les contrôles sont passés.</p>
+  </div>
+  <div class="box" id="info">
+   <h3>Cliquez sur un composant</h3>
+   <p class="meta">Son rôle, les codes d'erreur qu'il renvoie et le fichier du projet où il se trouve s'affichent ici.</p>
+  </div>
+ </aside>
+</main>
+
+<section class="band"><div class="wrap">
+ <h2>Ce que l'architecture garantit, mesuré</h2>
+ <div class="figs">
+  <div><b>1 %</b><span>du temps serveur d'un appel IA passé dans la sécurité</span></div>
+  <div><b>16 ms</b><span>pour refuser un appel hors quota, sans toucher au modèle</span></div>
+  <div><b>5 · 8 · 14</b><span>permissions : consommateur, développeur, administrateur</span></div>
+  <div><b>0 / 11</b><span>secrets retrouvés dans les journaux et la base</span></div>
+  <div><b>212</b><span>tests automatisés, 97 % du backend couvert</span></div>
+ </div>
+</div></section>
+
+<footer class="band"><div class="wrap">Groupe 13 — Berni Hiba · Azoulay Zineb · Zouhairi Omar — EMSI Rabat, 5IIR-IADATA1. Détails : <code>docs/architecture.md</code> et le rapport technique.</div></footer>
+
+<script>
+{
+const floors=[
+ {name:"Clients",sub:"qui appelle",f:"#4f6b73",n:3,chips:[
+  {id:"portail",name:"Portail Streamlit",short:"JWT de la personne",d:"Interface web des trois rôles. Il n'a aucun privilège : il appelle l'API avec le jeton de la personne connectée, et son menu est construit à partir des permissions renvoyées par /auth/me.",file:"frontend/app.py"},
+  {id:"appcli",name:"Application cliente",short:"en-tête X-API-Key",d:"Un programme qui appelle le service IA avec la clé de son application, sans personne connectée (machine à machine).",file:"scripts/demo_burst.py (exemple)"},
+  {id:"outils",name:"Postman · Swagger",short:"tests manuels",d:"Collection Postman de 54 requêtes et 203 vérifications automatiques. Swagger, sur /docs, documente les 28 endpoints en développement.",file:"postman/"}]},
+ {name:"Middleware passerelle",sub:"sur chaque requête",f:"#0b5d63",n:3,chips:[
+  {id:"reqid",name:"X-Request-ID",short:"identifiant unique",d:"Chaque requête reçoit un identifiant, renvoyé dans la réponse et écrit dans le journal : on relie ainsi une erreur vue par le client à sa ligne de journal.",file:"backend/app/middleware/gateway.py"},
+  {id:"taille",name:"Corps ≤ 64 Ko",short:"sinon 413",d:"Une requête trop grosse est refusée avant tout traitement.",codes:"413 PAYLOAD_TOO_LARGE",file:"backend/app/middleware/gateway.py"},
+  {id:"ipl",name:"20 req/min par IP",short:"routes de connexion",d:"Limite par adresse IP sur /auth/login, /register et /refresh, contre la force brute et la création massive de comptes.",codes:"429 TOO_MANY_REQUESTS",file:"backend/app/core/rate_limiter.py"},
+  {id:"headers",name:"En-têtes de sécurité",short:"nosniff, DENY…",d:"X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Cache-Control: no-store, et HSTS en production.",file:"backend/app/middleware/gateway.py"},
+  {id:"timing",name:"Server-Timing",short:"mesure des temps",d:"Décompose le temps de chaque appel : passerelle, attente du modèle, inférence, total. C'est ce qui a permis de mesurer le coût de la sécurité (1 %).",file:"backend/app/middleware/gateway.py"},
+  {id:"journal",name:"Journal d'usage",short:"sans aucun secret",d:"Une ligne par appel dans usage_logs : utilisateur, application, préfixe de la clé, route, code HTTP, durées, IP. Jamais de mot de passe, de jeton, de clé complète ni de texte analysé. Purgé après 90 jours.",file:"backend/app/models/usage_log.py"}]},
+ {name:"Sécurité",sub:"dépendances chaînées",f:"#0e7a72",n:4,chips:[
+  {id:"authn",name:"Authentification",short:"JWT ou clé API",d:"Pour une personne : JWT HS256 de 15 minutes, dont la version est comparée à celle du compte (révocation immédiate). Pour une application : clé retrouvée par son préfixe, puis empreinte HMAC comparée en temps constant.",codes:"401 INVALID_API_KEY · API_KEY_REVOKED · INVALID_TOKEN · TOKEN_REVOKED",file:"backend/app/api/deps.py · backend/app/api/gateway.py"},
+  {id:"etat",name:"Comptes actifs",short:"propriétaire, app",d:"Le propriétaire de la clé et son application doivent être actifs. Une suspension par l'admin prend effet à la requête suivante.",codes:"403 ACCOUNT_DISABLED · APPLICATION_DISABLED",file:"backend/app/api/gateway.py"},
+  {id:"rbac",name:"Permission (RBAC)",short:"14 permissions",d:"Chaque route exige une permission précise, jamais un rôle écrit en dur. Consommateur 5, développeur 8, administrateur 14, emboîtés.",codes:"403 FORBIDDEN",file:"backend/app/core/permissions.py"},
+  {id:"quota",name:"Quota",short:"minute · heure · jour",d:"Trois compteurs par application, partagés par toutes ses clés, vérifiés ensemble sous verrou et AVANT le modèle. Un refus ne consomme rien. Plans Free 10/min, Pro 60/min, Enterprise 300/min.",codes:"429 QUOTA_EXCEEDED + Retry-After",file:"backend/app/core/rate_limiter.py"}]},
+ {name:"Routes /api/v1",sub:"28 endpoints, validation Pydantic",f:"#3c7f8a",n:3,chips:[
+  {id:"r-auth",name:"auth",short:"register, login, refresh",d:"Inscription (jamais admin), connexion, renouvellement des jetons, déconnexion, profil /me.",codes:"422 VALIDATION_ERROR · 409 EMAIL_ALREADY_EXISTS",file:"backend/app/api/v1/auth.py"},
+  {id:"r-apps",name:"apps · keys",short:"applications, clés",d:"Créer une application, générer une clé (affichée une fois), lister les clés (préfixe seul), révoquer une clé (DELETE → 204).",file:"backend/app/api/v1/applications.py · keys.py"},
+  {id:"r-usage",name:"usage · quotas",short:"supervision",d:"Statistiques d'usage, historique détaillé (développeur et admin), modification des quotas par l'admin.",file:"backend/app/api/v1/usage.py · quotas.py"},
+  {id:"r-admin",name:"admin",short:"utilisateurs, apps",d:"Suspendre, réactiver, changer de rôle, déverrouiller, révoquer les sessions, changer de plan, révoquer toutes les clés d'une application.",codes:"409 CANNOT_MODIFY_SELF",file:"backend/app/api/v1/admin.py"},
+  {id:"r-ai",name:"ai/sentiment",short:"le service protégé",d:"L'endpoint intelligent : texte de 1 à 2 000 caractères, au moins une lettre. Protégé par clé API et quota.",codes:"422 · 503 MODEL_LOADING",file:"backend/app/api/v1/ai.py"},
+  {id:"r-docs",name:"docs",short:"OpenAPI",d:"La documentation OpenAPI, réservée aux développeurs en production.",file:"backend/app/api/v1/docs.py"}]},
+ {name:"Services",sub:"règles métier",f:"#5a7f86",n:3,chips:[
+  {id:"s-auth",name:"AuthService",short:"Argon2id, verrouillage",d:"Hache les mots de passe en Argon2id, verrouille un compte 15 minutes après 5 échecs, fait tourner les refresh tokens et révoque toute la famille si un ancien est réutilisé.",codes:"401 INVALID_CREDENTIALS · 429 ACCOUNT_LOCKED",file:"backend/app/services/auth_service.py"},
+  {id:"s-key",name:"ApiKeyService",short:"sk_… 256 bits",d:"Génère la clé sk_<préfixe>_<secret>, n'en garde que l'empreinte HMAC + pepper, 5 clés actives au maximum par application, expiration optionnelle.",file:"backend/app/services/api_key_service.py"},
+  {id:"s-app",name:"ApplicationService",short:"propriété → 404",d:"Vérifie que la ressource appartient à la personne. Sinon 404, pour ne pas révéler qu'elle existe.",codes:"404 APPLICATION_NOT_FOUND",file:"backend/app/services/application_service.py"},
+  {id:"s-usage",name:"UsageService",short:"moyenne, p95",d:"Calcule appels, refus par motif, latence moyenne et p95, quotas consommés et chronologie.",file:"backend/app/services/usage_service.py"},
+  {id:"s-admin",name:"AdminService",short:"audit",d:"Applique les décisions de l'admin, avec effet immédiat, et les inscrit au journal d'audit.",file:"backend/app/services/admin_service.py"}]},
+ {name:"Repositories",sub:"accès aux données",f:"#6b8a90",n:3,chips:[
+  {id:"repo",name:"SQLAlchemy 2",short:"requêtes paramétrées",d:"Une classe par table. Requêtes paramétrées, donc pas d'injection SQL. Passage à PostgreSQL en changeant DATABASE_URL.",file:"backend/repositories/"},
+  {id:"repo-k",name:"Clés et jetons",short:"recherche par préfixe",d:"Retrouve une clé par son préfixe indexé en une requête ; date de dernier usage écrite au plus une fois par minute (correction issue du test de charge).",file:"backend/repositories/api_key_repository.py"},
+  {id:"repo-u",name:"Usage",short:"agrégats",d:"Requêtes d'agrégation pour le tableau de bord et l'historique paginé.",file:"backend/repositories/usage_repository.py"}]},
+ {name:"Données et IA",sub:"le cœur protégé",f:"#294a50",n:3,chips:[
+  {id:"db",name:"SQLite (WAL)",short:"6 tables, empreintes",d:"users, applications, api_keys, quotas, refresh_tokens, usage_logs. Aucun secret en clair. Mode WAL pour les écritures concurrentes (correction issue du test de charge).",file:"backend/app/core/database.py"},
+  {id:"model",name:"DistilBERT",short:"sentiment, 3 classes",d:"Modèle multilingue : positif, neutre, négatif. Environ 30 à 70 ms sur CPU, une inférence à la fois. Signale ses prédictions incertaines (confiance < 60 %) et liste ses limites.",file:"backend/ai/sentiment.py"},
+  {id:"env",name:".env (hors Git)",short:"secrets",d:"Clé de signature JWT, pepper HMAC, mot de passe admin. L'API refuse de démarrer si un secret manque ou fait moins de 32 caractères.",file:".env.example (modèle)"}]}
+];
+
+const scen={
+ ok:{label:"Appel accepté (200)",path:["appcli","reqid","taille","authn","etat","quota","r-ai","model","timing","journal"],res:"200 · positif (99 %) en ~35 ms, dont ~3 ms de sécurité",good:1},
+ nokey:{label:"Clé invalide (401)",path:["appcli","reqid","taille","authn","journal"],stop:"authn",res:"401 INVALID_API_KEY · le modèle n'est pas appelé"},
+ susp:{label:"Compte suspendu (403)",path:["appcli","reqid","taille","authn","etat","journal"],stop:"etat",res:"403 ACCOUNT_DISABLED · effet immédiat de la suspension"},
+ quota:{label:"Quota dépassé (429)",path:["appcli","reqid","taille","authn","etat","quota","journal"],stop:"quota",res:"429 QUOTA_EXCEEDED + Retry-After · refus en ~7 ms"},
+ other:{label:"Ressource d'autrui (404)",path:["portail","reqid","authn","rbac","r-apps","s-app","journal"],stop:"s-app",res:"404 APPLICATION_NOT_FOUND · on ne révèle pas qu'elle existe"},
+ admin:{label:"L'admin suspend un compte",path:["portail","reqid","authn","rbac","r-admin","s-admin","repo","db","journal"],res:"200 · le compte est suspendu, sa clé et son jeton sont refusés dès l'appel suivant",good:1}
+};
+
+const byId={};floors.forEach((f,i)=>f.chips.forEach(c=>byId[c.id]={...c,fi:i,floor:f.name}));
+const $=id=>document.getElementById(id);
+const world=$("world"),stage=$("stage");
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+
+world.innerHTML=floors.map((f,i)=>`<div class="floor" style="--f:${f.f}" data-i="${i}">
+ <div class="plate"><span class="tag">${esc(f.name)} <i>· ${esc(f.sub)}</i></span>
+ <div class="chips" style="--n:${f.n}">${f.chips.map(c=>`<button type="button" class="chip" id="c-${c.id}" data-id="${c.id}"><b>${esc(c.name)}</b><small>${esc(c.short)}</small></button>`).join("")}</div></div>
+ <div class="edge e1"></div><div class="edge e2"></div><div class="edge e3"></div><div class="edge e4"></div></div>`).join("")+`<div class="pk" id="pk"></div>`;
+$("sc").innerHTML=Object.entries(scen).map(([k,s])=>`<button type="button" data-k="${k}">${esc(s.label)}</button>`).join("");
+
+let rx=64,rz=-34,gap=128,scale=1;
+const N=floors.length;
+const zOf=i=>(N-1-i)*gap;
+function layout(){
+ world.querySelectorAll(".floor").forEach(el=>el.style.transform=`translateZ(${zOf(+el.dataset.i)}px)`);
+ const w=stage.clientWidth,h=stage.clientHeight;
+ scale=Math.min(1,w/780,h/(gap*(N-1)*Math.sin(rx*Math.PI/180)+330));
+ world.style.transform=`scale(${scale}) rotateX(${rx}deg) rotateZ(${rz}deg) translateZ(${-zOf(0)/2}px)`;
+}
+const ro=new ResizeObserver(layout);ro.observe(stage);
+
+function pos(id){const el=$("c-"+id),p=el.offsetParent;const x=el.offsetLeft+el.offsetWidth/2+(p===world?0:p.offsetLeft),y=el.offsetTop+el.offsetHeight/2+(p===world?0:p.offsetTop);return[x,y,zOf(byId[id].fi)+30]}
+
+function show(id){
+ const c=byId[id];document.querySelectorAll(".chip.sel").forEach(e=>e.classList.remove("sel"));$("c-"+id).classList.add("sel");
+ $("info").innerHTML=`<h3>${esc(c.name)}</h3><p class="meta">Étage : ${esc(c.floor)}</p><p>${esc(c.d)}</p>${c.codes?`<p><b>Réponses :</b> <code>${esc(c.codes)}</code></p>`:""}<p class="meta">Fichier : <code>${esc(c.file)}</code></p>`;
+}
+
+let timer=null;
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function play(k){
+ clearTimeout(timer);const s=scen[k],pk=$("pk");
+ document.querySelectorAll(".sc button").forEach(b=>b.classList.toggle("cur",b.dataset.k===k));
+ document.querySelectorAll(".chip.on,.chip.stop").forEach(e=>e.classList.remove("on","stop"));
+ pk.classList.remove("bad");pk.classList.add("show");
+ const steps=s.path.map(id=>`<li data-id="${id}" hidden>${esc(byId[id].name)} <span class="meta">· ${esc(byId[id].floor)}</span></li>`).join("");
+ $("run").innerHTML=`<h3>${esc(s.label)}</h3><ol class="steps">${steps}</ol><p class="res" hidden></p>`;
+ let i=0;const lis=$("run").querySelectorAll("li");
+ const step=()=>{
+  const id=s.path[i],[x,y,z]=pos(id),bad=id===s.stop;
+  pk.style.transform=`translate3d(${x}px,${y}px,${z}px)`;
+  $("c-"+id).classList.add(bad?"stop":"on");lis[i].hidden=false;if(bad){lis[i].classList.add("x");pk.classList.add("bad")}
+  i++;
+  if(i<s.path.length)timer=setTimeout(step,reduce?0:850);
+  else{const r=$("run").querySelector(".res");r.hidden=false;r.textContent=s.res;r.className="res "+(s.good?"good":"bad")}
+ };
+ step();
+}
+
+$("sc").addEventListener("click",e=>{const b=e.target.closest("button");if(b)play(b.dataset.k)});
+
+let drag=null,moved=0;
+stage.addEventListener("pointerdown",e=>{if(e.target.closest(".tools"))return;drag={x:e.clientX,y:e.clientY,rx,rz};moved=0;stage.classList.add("drag")});
+addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.abs(dx)+Math.abs(dy));
+ rz=drag.rz+dx*0.35;rx=Math.max(0,Math.min(80,drag.rx-dy*0.3));layout()});
+addEventListener("pointerup",()=>{drag=null;stage.classList.remove("drag")});
+world.addEventListener("click",e=>{const c=e.target.closest(".chip");if(c&&moved<6)show(c.dataset.id)});
+addEventListener("keydown",e=>{if(e.target.closest&&e.target.closest("input"))return;const m={ArrowLeft:[0,-6],ArrowRight:[0,6],ArrowUp:[4,0],ArrowDown:[-4,0]}[e.key];
+ if(m){rx=Math.max(0,Math.min(80,rx+m[0]));rz+=m[1];layout();e.preventDefault()}});
+$("top").onclick=()=>{rx=0;rz=0;layout()};
+$("iso").onclick=()=>{rx=64;rz=-34;layout()};
+$("gap").addEventListener("input",e=>{gap=+e.target.value;layout()});
+
+layout();show("quota");
+}
+</script>
+</body>
+</html>

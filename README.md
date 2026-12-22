@@ -229,6 +229,8 @@ scripts/         installation, lancement, génération du .env, démonstration
 | [docs/rapport_performance.md](docs/rapport_performance.md) | impact du contrôle d'accès (moyenne, p95), montée en charge |
 | [docs/presentation.md](docs/presentation.md) | plan des diapositives |
 | [docs/demo.md](docs/demo.md) | script de démonstration et questions probables |
+| [docs/preparation_soutenance.md](docs/preparation_soutenance.md) | préparation de la soutenance : qui dit quoi, glossaire, questions du jury, checklist |
+| [docs/architecture_3d.html](docs/architecture_3d.html) | architecture 3D interactive (à ouvrir dans le navigateur, fonctionne hors ligne) |
 
 ## Sécurité
 - Aucun secret dans le code : tout passe par `.env` (ignoré par Git).
