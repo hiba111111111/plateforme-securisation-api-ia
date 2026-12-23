@@ -1,6 +1,6 @@
 # Préparation de la soutenance — 23/12/2026
 
-Groupe 13 · Berni Hiba · Azoulay Zineb · Zouhairi Omar · Encadrant : Pr. Yassine Rhazali
+Groupe 13 · Berni Hiba · Zouhairi Omar · Azoulay Zineb · Encadrant : Pr. Yassine Rhazali
 
 Déroulé : **présentation ~12 min** (16 diapositives) → **démonstration ~8 min** → **questions**.
 Supports : [Soutenance_Groupe13.pptx](Soutenance_Groupe13.pptx) (notes de l'orateur sous chaque
@@ -44,16 +44,16 @@ on passe.
 
 | # | Diapositive | La phrase à dire (simple) |
 |---:|---|---|
-| 1 | Titre | « Bonjour, nous sommes le groupe 13 : Hiba Berni, Zineb Azoulay et Omar Zouhairi. Notre projet : une plateforme qui protège un service d'IA. » |
+| 1 | Titre | « Bonjour, nous sommes le groupe 13 : Hiba Berni, Omar Zouhairi et Zineb Azoulay. Notre projet : une plateforme qui protège un service d'IA. » |
 | 2 | Le problème | « Trois risques : chaque appel coûte du calcul, une clé peut fuiter, et sans journal on ne sait pas qui a fait quoi. » |
 | 3 | Objectifs | « Cinq verbes : **identifier, limiter, tracer, révoquer, mesurer**. Toute la suite reprend ces cinq points. » |
 | 4 | Rôles | « Trois rôles : consommateur, développeur, administrateur, avec 5, 8 et 14 permissions. Chaque page de l'API exige une permission précise. » |
 | 5 | Architecture | « Le portail n'a **aucun pouvoir** : c'est l'API qui décide de tout. Même si on contourne le portail, l'API refuse. » |
 | 6 | Parcours d'un appel | « Un appel passe 4 contrôles : la clé, le compte, le quota, puis seulement le modèle. **Le quota est vérifié avant le modèle** : un appel refusé ne coûte rien. » |
 
-Transition : « Zineb va maintenant détailler comment chaque contrôle est sécurisé. »
+Transition : « Omar va maintenant détailler comment chaque contrôle est sécurisé. »
 
-### Zineb — sécurité (diapositives 7 à 11, ~4 min 30)
+### Omar — sécurité (diapositives 7 à 11, ~4 min 30)
 
 | # | Diapositive | La phrase à dire (simple) |
 |---:|---|---|
@@ -63,9 +63,9 @@ Transition : « Zineb va maintenant détailler comment chaque contrôle est séc
 | 10 | Modèle de menace | « Nous avons listé 36 menaces avec la méthode STRIDE, et pour chacune : la protection et le test qui la prouve. » |
 | 11 | Service IA | « DistilBERT analyse le sentiment d'un texte. Il se trompe parfois, par exemple sur le sarcasme : nous l'**affichons** au lieu de le cacher. » |
 
-Transition : « Omar va montrer comment nous avons vérifié tout cela. »
+Transition : « Zineb va montrer comment nous avons vérifié tout cela. »
 
-### Omar — validation, performance, démonstration (diapositives 12 à 16 + démo, ~3 min 30 + 8 min)
+### Zineb — validation, performance, démonstration (diapositives 12 à 16 + démo, ~3 min 30 + 8 min)
 
 | # | Diapositive | La phrase à dire (simple) |
 |---:|---|---|
@@ -75,7 +75,7 @@ Transition : « Omar va montrer comment nous avons vérifié tout cela. »
 | 15 | Limites | « C'est un prototype. Pour la production : Redis, PostgreSQL, HTTPS, double authentification pour l'admin. » |
 | 16 | Démonstration | « Passons à la démonstration. » |
 
-Omar pilote la démonstration ; Hiba tient la fenêtre admin ; Zineb commente.
+Zineb pilote la démonstration ; Hiba tient la fenêtre admin ; Omar commente.
 
 ---
 

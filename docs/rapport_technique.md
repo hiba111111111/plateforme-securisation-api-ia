@@ -375,6 +375,16 @@ sans exposer de jeton. Le jeton d'accès est renouvelé automatiquement à l'exp
 
 ---
 
+### 6.4 Répartition du travail
+
+Le travail est réparti en trois parties, les mêmes que celles de la présentation.
+
+| Membre | Partie développée | Fichiers principaux |
+|---|---|---|
+| **Hiba Berni** | Analyse des besoins, architecture en couches, modèle de données, rôles et permissions (RBAC), plans, configuration et scripts d'installation | `app/models/`, `app/core/config.py`, `app/core/permissions.py`, `app/core/plans.py`, `scripts/` |
+| **Omar Zouhairi** | Authentification (Argon2id, JWT, refresh tokens, verrouillage par e-mail + IP, mot de passe), clés API, quotas, passerelle, service IA | `app/core/security.py`, `app/core/rate_limiter.py`, `app/middleware/`, `app/services/auth_service.py`, `app/services/api_key_service.py`, `ai/` |
+| **Zineb Azoulay** | Portail Streamlit (pages par rôle, session après F5), supervision et administration (journal d'audit, suppression), tests, performance, démonstration | `frontend/`, `app/services/admin_service.py`, `app/services/usage_service.py`, `tests/`, `load_tests/` |
+
 ## 7. Tests et validation
 
 Rapport détaillé : [rapport_tests.md](rapport_tests.md).

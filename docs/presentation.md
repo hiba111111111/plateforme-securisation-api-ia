@@ -34,5 +34,5 @@ Principe : une idée par diapositive, un chiffre ou un schéma plutôt qu'un par
 | Partie | Diapositives | Orateur |
 |---|---|---|
 | Contexte, besoins, architecture | 1 – 6 | Berni Hiba |
-| Sécurité | 7 – 11 | Azoulay Zineb |
-| Validation, performance, démonstration | 12 – 15 + démo | Zouhairi Omar |
+| Sécurité | 7 – 11 | Zouhairi Omar |
+| Validation, performance, démonstration | 12 – 15 + démo | Azoulay Zineb |
