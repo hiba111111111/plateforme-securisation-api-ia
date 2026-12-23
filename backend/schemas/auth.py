@@ -20,6 +20,17 @@ def _password_policy(v: str) -> str:
     return v
 
 
+def _clean_name(v: str) -> str:
+    """Nom affiché : inscription et gestion des comptes par l'admin."""
+    v = v.strip()
+    if len(v) < 2:
+        raise ValueError("Le nom doit contenir au moins 2 caractères")
+    # Interdit le Markdown (liens, images) qui serait affiché dans la page de l'admin
+    if not re.fullmatch(r"[\w '’.\-]+", v):
+        raise ValueError("Le nom contient des caractères non autorisés")
+    return v
+
+
 class RegisterRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")  # refuse tout champ inattendu (ex: "is_active")
 
@@ -31,16 +42,7 @@ class RegisterRequest(BaseModel):
 
     _norm_email = field_validator("email", mode="after")(_normalize_email)
 
-    @field_validator("full_name")
-    @classmethod
-    def _strip_name(cls, v: str) -> str:
-        v = v.strip()
-        if len(v) < 2:
-            raise ValueError("Le nom doit contenir au moins 2 caractères")
-        # Interdit le Markdown (liens, images) qui serait affiché dans la page de l'admin
-        if not re.fullmatch(r"[\w '’.\-]+", v):
-            raise ValueError("Le nom contient des caractères non autorisés")
-        return v
+    _name = field_validator("full_name")(_clean_name)
 
     _password = field_validator("password")(_password_policy)
 

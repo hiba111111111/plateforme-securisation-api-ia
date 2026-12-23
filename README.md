@@ -122,6 +122,10 @@ le contrat est servi par `GET /api/v1/docs/openapi` (permission `docs:read`).
 | GET | `/api/v1/admin/stats` | **admin** | Vue globale : utilisateurs, applications, clés, usage 24 h |
 | GET | `/api/v1/admin/permissions` | **admin** | Matrice rôles → permissions |
 | GET | `/api/v1/admin/users` | **admin** | Recherche d'utilisateurs |
+| POST | `/api/v1/admin/users` | **admin** | Créer un compte (nom, e-mail, rôle) : mot de passe temporaire affiché une fois |
+| GET | `/api/v1/admin/users/{id}` | **admin** | Détail d'un compte |
+| PATCH | `/api/v1/admin/users/{id}` | **admin** | Modifier le nom ou l'e-mail (audité) |
+| DELETE | `/api/v1/admin/users/{id}` | **admin** | Supprimer le compte et ses applications ; usage et audit conservés, anonymisés (`?reason=`) |
 | PATCH | `/api/v1/admin/users/{id}/status` | **admin** | Suspendre / réactiver (coupe JWT, refresh et clés API) |
 | PATCH | `/api/v1/admin/users/{id}/role` | **admin** | Changer le rôle |
 | POST | `/api/v1/admin/users/{id}/unlock` | **admin** | Déverrouiller après force brute |

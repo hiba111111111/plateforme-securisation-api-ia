@@ -51,6 +51,12 @@ def _page(view: str, session: dict | None = None) -> AppTest:
     return at.run()
 
 
+def _search(at: AppTest, user: dict) -> None:
+    """Filtre la page Utilisateurs sur l'e-mail du compte puis le sélectionne."""
+    next(t for t in at.text_input if t.label == "Rechercher").input(user["email"]).run()
+    next(sb for sb in at.selectbox if sb.label == "Utilisateur").set_value(user["id"]).run()
+
+
 def _text(at: AppTest) -> str:
     parts = [e.value for e in at.markdown] + [e.value for e in at.caption]
     parts += [e.value for e in at.error] + [e.value for e in at.warning]
@@ -238,9 +244,7 @@ def test_playground_invalid_key_shows_gateway_error():
 def test_admin_suspends_user_from_portal_and_user_session_ends():
     victim = _user()
     at = _page("views/admin_users.py", _admin())
-    at.text_input[0].input(victim["user"]["email"]).run()
-    next(sb for sb in at.selectbox if sb.label == "Utilisateur").set_value(
-        victim["user"]["id"]).run()
+    _search(at, victim["user"])
     next(c for c in at.checkbox if c.label == "Je confirme la suspension").check()
     next(b for b in at.button if b.label == "Suspendre").click().run()
     assert not at.exception
@@ -278,9 +282,7 @@ def test_change_password_mismatch_is_caught_in_portal():
 def test_admin_resets_password_and_sees_it_in_audit():
     victim = _user()
     at = _page("views/admin_users.py", _admin())
-    at.text_input[0].input(victim["user"]["email"]).run()
-    next(sb for sb in at.selectbox if sb.label == "Utilisateur").set_value(
-        victim["user"]["id"]).run()
+    _search(at, victim["user"])
     next(c for c in at.checkbox if c.label == "Je confirme la réinitialisation").check()
     next(b for b in at.button if b.label == "Réinitialiser").click().run()
     assert not at.exception
@@ -303,3 +305,43 @@ def test_owner_deletes_app_from_portal():
     assert not at.exception
     r = httpx.get(f"{API}/apps/{app['id']}", headers=_auth_headers(s))
     assert r.status_code == 404
+
+
+# ---------------- CRUD des comptes par l'administrateur ----------------
+
+def test_admin_creates_user_and_temp_password_works():
+    email = f"cree-{uuid.uuid4().hex[:8]}@demo.io"
+    at = _page("views/admin_users.py", _admin())
+    next(t for t in at.text_input if t.label == "Nom complet").input("Nouvel Utilisateur")
+    next(t for t in at.text_input if t.label == "E-mail").input(email)
+    next(b for b in at.button if b.label == "Créer le compte").click().run()
+    assert not at.exception
+    temporary = at.code[0].value  # affiché une seule fois
+    assert httpx.post(f"{API}/auth/login", json={"email": email,
+                                                 "password": temporary}).status_code == 200
+
+
+def test_admin_renames_user_from_portal():
+    victim = _user()
+    at = _page("views/admin_users.py", _admin())
+    _search(at, victim["user"])
+    edit = [t for t in at.text_input if t.label == "Nom complet"][-1]  # formulaire de modification
+    edit.input("Nom Corrigé")
+    next(b for b in at.button if b.label == "Enregistrer").click().run()
+    assert not at.exception
+    me = httpx.get(f"{API}/auth/me", headers=_auth_headers(_login(victim["user"]["email"])))
+    assert me.json()["data"]["full_name"] == "Nom Corrigé"
+
+
+def test_admin_deletes_user_from_portal_requires_email():
+    victim = _user()
+    email = victim["user"]["email"]
+    at = _page("views/admin_users.py", _admin())
+    _search(at, victim["user"])
+    next(t for t in at.text_input if t.key == "delete_confirm").input("mauvais@demo.io")
+    next(b for b in at.button if b.label == "Supprimer définitivement").click().run()
+    assert "ne correspond pas" in _text(at)
+    next(t for t in at.text_input if t.key == "delete_confirm").input(email)
+    next(b for b in at.button if b.label == "Supprimer définitivement").click().run()
+    assert not at.exception
+    assert httpx.post(f"{API}/auth/login", json={"email": email, "password": PWD}).status_code == 401

@@ -2,17 +2,18 @@
 import logging
 from dataclasses import asdict
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.plans import PLAN_LIMITS
 from app.core.responses import AppError
 from app.core.timeutils import utcnow
 from app.core.security import generate_temporary_password, hash_password
-from app.models import ApiKey, Application, AuditLog, KeyStatus, Quota, User
+from app.models import ApiKey, Application, AuditLog, KeyStatus, Quota, UsageLog, User
 from repositories.login_failure_repository import LoginFailureRepository
 from repositories.refresh_token_repository import RefreshTokenRepository
-from schemas.admin import PlanUpdate, QuotaUpdate, RoleUpdate, StatusUpdate
+from schemas.admin import PlanUpdate, QuotaUpdate, RoleUpdate, StatusUpdate, UserCreate, UserUpdate
 
 audit = logging.getLogger("apisec.audit")
 
@@ -21,6 +22,7 @@ APP_NOT_FOUND = AppError(404, "APPLICATION_NOT_FOUND", "Application introuvable"
 SELF_FORBIDDEN = AppError(
     409, "CANNOT_MODIFY_SELF", "Un administrateur ne peut pas modifier son propre compte ainsi"
 )
+EMAIL_TAKEN = AppError(409, "EMAIL_ALREADY_EXISTS", "Un compte existe déjà avec cet e-mail")
 
 
 class AdminService:
@@ -50,6 +52,72 @@ class AdminService:
         total = self.db.scalar(select(func.count()).select_from(q.subquery()))
         users = self.db.scalars(q.order_by(User.id).offset((page - 1) * page_size).limit(page_size))
         return {"items": list(users), "total": total, "page": page, "page_size": page_size}
+
+    def create_user(self, admin: User, data: UserCreate) -> tuple[User, str]:
+        """Crée un compte avec un mot de passe temporaire, renvoyé UNE fois à l'admin
+        (jamais stocké en clair ni journalisé). L'utilisateur le change dans « Mon compte »."""
+        if self.db.scalar(select(User.id).where(User.email == data.email)) is not None:
+            raise EMAIL_TAKEN
+        temporary = generate_temporary_password()
+        user = User(email=data.email, full_name=data.full_name, role=data.role,
+                    password_hash=hash_password(temporary))
+        self.db.add(user)
+        try:
+            self.db.flush()  # id nécessaire à la trace d'audit
+        except IntegrityError:  # deux créations simultanées avec le même e-mail
+            self.db.rollback()
+            raise EMAIL_TAKEN
+        self._audit(admin, "create_user", user, details=f"role={data.role}")
+        self.db.commit()
+        return user, temporary
+
+    def update_user(self, admin: User, user_id: int, data: UserUpdate) -> User:
+        """Modifie le nom et/ou l'e-mail. L'admin peut changer son propre nom, pas son
+        e-mail : c'est l'identifiant du compte créé au démarrage (ADMIN_EMAIL)."""
+        user = self._user(user_id)
+        changes = []
+        if data.email is not None and data.email != user.email:
+            if user.id == admin.id:
+                raise SELF_FORBIDDEN
+            if self.db.scalar(select(User.id).where(User.email == data.email)) is not None:
+                raise EMAIL_TAKEN
+            LoginFailureRepository(self.db).clear(user.email.lower())
+            changes.append(f"email: {user.email} -> {data.email}")
+            user.email = data.email
+        if data.full_name is not None and data.full_name != user.full_name:
+            changes.append(f"nom: {user.full_name} -> {data.full_name}")
+            user.full_name = data.full_name
+        if not changes:
+            return user  # rien à enregistrer ni à tracer
+        try:
+            self.db.flush()
+        except IntegrityError:
+            self.db.rollback()
+            raise EMAIL_TAKEN
+        self._audit(admin, "update_user", user, details="; ".join(changes))
+        self.db.commit()
+        return user
+
+    def delete_user(self, admin: User, user_id: int, reason: str | None = None) -> None:
+        """Supprime le compte, ses applications (clés et quotas compris) et ses sessions.
+        Les journaux d'usage et d'audit sont gardés (identifiant passé à NULL)."""
+        user = self._user(user_id)
+        if user.id == admin.id:
+            raise SELF_FORBIDDEN
+        apps = len(user.applications)
+        self._audit(admin, "delete_user", user, reason=reason,
+                    details=f"role={user.role}, {apps} application(s) supprimée(s)")
+        LoginFailureRepository(self.db).clear(user.email.lower())
+        # Anonymise explicitement l'historique (en plus du ON DELETE SET NULL) :
+        # le résultat ne dépend pas de l'activation des clés étrangères SQLite.
+        app_ids = [a.id for a in user.applications]
+        self.db.execute(update(UsageLog).where(UsageLog.user_id == user.id).values(user_id=None))
+        if app_ids:
+            self.db.execute(update(UsageLog).where(UsageLog.application_id.in_(app_ids))
+                            .values(application_id=None))
+        self.db.execute(update(AuditLog).where(AuditLog.admin_id == user.id).values(admin_id=None))
+        self.db.delete(user)
+        self.db.commit()
 
     # ---------- Journal d'audit ----------
     def _audit(self, admin: User, action: str, target, *, reason: str | None = None,

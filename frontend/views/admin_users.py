@@ -5,10 +5,35 @@ import api_client as api
 from ui import ROLE_LABELS, esc, fmt_dt, page_header, require, role_badge, show_error
 
 require("user:manage")
-page_header("Utilisateurs", "Comptes, rôles, suspensions, verrouillages et sessions.")
+page_header("Utilisateurs", "Créer, modifier et supprimer des comptes ; rôles, suspensions, "
+            "verrouillages et sessions.")
 
 if msg := st.session_state.pop("users_flash", None):
     st.toast(msg, icon=":material/check:")
+
+# ---------------- Créer un compte ----------------
+if created := st.session_state.pop("created_user", None):
+    st.success(f"Compte {created['email']} créé. Mot de passe temporaire (il ne sera plus "
+               "affiché) : transmettez-le par un canal sûr.", icon=":material/person_add:")
+    st.code(created["password"], language=None)
+with st.expander("Créer un compte", icon=":material/person_add:"):
+    with st.form("create_user", clear_on_submit=True):
+        n1, n2, n3 = st.columns([2, 2, 1])
+        new_name = n1.text_input("Nom complet", max_chars=100)
+        new_email = n2.text_input("E-mail", max_chars=255)
+        new_user_role = n3.selectbox("Rôle", list(ROLE_LABELS), format_func=ROLE_LABELS.get,
+                                     key="create_role")
+        st.caption("Un mot de passe temporaire est généré et affiché une seule fois ; "
+                   "l'utilisateur le change dans « Mon compte ».")
+        if st.form_submit_button("Créer le compte", type="primary"):
+            res = api.post("/admin/users", json={"full_name": new_name, "email": new_email,
+                                                 "role": new_user_role})
+            if res.ok:
+                st.session_state["created_user"] = {"email": res.data["user"]["email"],
+                                                    "password": res.data["temporary_password"]}
+                st.session_state["users_flash"] = f"Compte {res.data['user']['email']} créé."
+                st.rerun()
+            show_error(res)
 
 f1, f2, f3 = st.columns([2, 1, 1])
 search = f1.text_input("Rechercher", placeholder="e-mail ou nom")
@@ -66,7 +91,8 @@ st.markdown(f"**{esc(target['full_name'])}** ({target['email']}) {role_badge(tar
             f"{':green[actif]' if target['is_active'] else ':red[suspendu]'}"
             f"{' — :orange[verrouillé]' if target['locked_until'] else ''}")
 if is_self:
-    st.info("Vous ne pouvez pas suspendre votre propre compte ni modifier votre propre rôle.",
+    st.info("Vous ne pouvez pas suspendre ni supprimer votre propre compte, ni modifier "
+            "votre propre rôle ou e-mail.",
             icon=":material/info:")
 
 
@@ -123,6 +149,40 @@ with c4:
     if st.button("Révoquer les sessions", disabled=is_self):
         _run(api.post(f"/admin/users/{target['id']}/revoke-sessions"),
              f"Sessions de {target['email']} révoquées.")
+
+# ---------------- Modifier / supprimer le compte ----------------
+c5, c6 = st.columns(2)
+with c5, st.form("edit_user"):
+    st.markdown("**Modifier le nom ou l'e-mail**")
+    st.caption("L'utilisateur se connecte ensuite avec le nouvel e-mail. "
+               "Votre propre e-mail ne peut pas être changé ici.")
+    edit_name = st.text_input("Nom complet", value=target["full_name"], max_chars=100)
+    edit_email = st.text_input("E-mail", value=target["email"], max_chars=255, disabled=is_self)
+    if st.form_submit_button("Enregistrer"):
+        changes = {}
+        if edit_name.strip() != target["full_name"]:
+            changes["full_name"] = edit_name
+        if not is_self and edit_email.strip().lower() != target["email"]:
+            changes["email"] = edit_email
+        if not changes:
+            st.info("Aucune modification.")
+        else:
+            _run(api.patch(f"/admin/users/{target['id']}", json=changes),
+                 f"Compte {target['email']} modifié.")
+
+with c6, st.form("delete_user"):
+    st.markdown("**Supprimer le compte**")
+    st.caption("Définitif : supprime le compte, ses applications, clés et quotas. "
+               "L'historique d'usage et l'audit sont conservés, anonymisés.")
+    del_reason = st.text_input("Motif", max_chars=255, key="delete_reason")
+    del_confirm = st.text_input("Tapez l'e-mail du compte pour confirmer", key="delete_confirm")
+    if st.form_submit_button("Supprimer définitivement", type="primary", disabled=is_self):
+        if del_confirm.strip().lower() != target["email"]:
+            st.warning("L'e-mail saisi ne correspond pas.")
+        else:
+            _run(api.delete(f"/admin/users/{target['id']}",
+                            params={"reason": del_reason or None}),
+                 f"Compte {target['email']} supprimé.")
 
 with st.expander("Matrice rôles → permissions", icon=":material/table:"):
     matrix = api.get("/admin/permissions")

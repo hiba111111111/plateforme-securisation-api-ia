@@ -1,5 +1,5 @@
 """Administration sécurité : utilisateurs, rôles, suspensions, révocations, plans."""
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
@@ -11,7 +11,9 @@ from app.models import User
 from app.services.admin_service import AdminService
 from app.services.application_service import ApplicationService
 from app.services.usage_service import UsageService
-from schemas.admin import AuditOut, PasswordReset, PlanUpdate, RoleUpdate, StatusUpdate
+from schemas.admin import (
+    AuditOut, PasswordReset, PlanUpdate, RoleUpdate, StatusUpdate, UserCreate, UserUpdate,
+)
 from schemas.auth import UserOut
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
@@ -69,6 +71,41 @@ def list_users(
     data = AdminService(db).list_users(page, page_size, search, role, is_active)
     data["items"] = [_user_out(u) for u in data["items"]]
     return success(data, f"{data['total']} utilisateur(s)")
+
+
+@router.post("/users", status_code=201,
+             summary="Créer un compte (mot de passe temporaire, affiché une seule fois)")
+def create_user(
+    data: UserCreate, admin: User = Depends(_manage_users), db: Session = Depends(get_db),
+):
+    user, temporary = AdminService(db).create_user(admin, data)
+    return success({"user": _user_out(user), "temporary_password": temporary},
+                   "Compte créé : transmettez le mot de passe temporaire, il ne sera plus affiché",
+                   status_code=201, headers=NO_STORE)
+
+
+@router.get("/users/{user_id}", summary="Détail d'un utilisateur")
+def get_user(user_id: int, _: User = Depends(_manage_users), db: Session = Depends(get_db)):
+    return success(_user_out(AdminService(db)._user(user_id)), "Utilisateur")
+
+
+@router.patch("/users/{user_id}", summary="Modifier le nom ou l'e-mail d'un utilisateur")
+def update_user(
+    user_id: int, data: UserUpdate,
+    admin: User = Depends(_manage_users), db: Session = Depends(get_db),
+):
+    return success(_user_out(AdminService(db).update_user(admin, user_id, data)), "Compte modifié")
+
+
+@router.delete("/users/{user_id}", status_code=204,
+               summary="Supprimer un compte et ses applications (motif tracé)")
+def delete_user(
+    user_id: int,
+    reason: str | None = Query(None, max_length=255),
+    admin: User = Depends(_manage_users), db: Session = Depends(get_db),
+):
+    AdminService(db).delete_user(admin, user_id, reason)
+    return Response(status_code=204)
 
 
 @router.patch("/users/{user_id}/status", summary="Suspendre ou réactiver un compte")

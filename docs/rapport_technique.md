@@ -147,7 +147,9 @@ comme un autre : il n'a aucun privilège propre et toutes les décisions sont pr
 
 ### 3.2 Modèle de données
 
-Six tables : `users`, `applications`, `api_keys`, `quotas`, `refresh_tokens`, `usage_logs`.
+Huit tables : six tables métier (`users`, `applications`, `api_keys`, `quotas`, `refresh_tokens`,
+`usage_logs`) et deux tables de sécurité : `login_failures` (échecs de connexion par couple
+e-mail + IP) et `audit_logs` (actions de l'administrateur : qui, quoi, sur qui, pourquoi, quand).
 Points de conception :
 
 - **Aucun secret en clair** : `password_hash` (Argon2id), `key_hash` et `token_hash`
@@ -161,7 +163,7 @@ Points de conception :
 
 ### 3.3 API
 
-28 endpoints sous `/api/v1`, documentés par OpenAPI (Swagger en développement,
+36 endpoints sous `/api/v1` (plus 3 routes `/bench` pour le test de charge), documentés par OpenAPI (Swagger en développement,
 `GET /docs/openapi` pour les développeurs en production). Ceux exigés par la fiche :
 
 | Fiche | Implémentation |
@@ -172,6 +174,11 @@ Points de conception :
 | `DELETE /api/v1/keys/{id}` | ✅ |
 | `GET /api/v1/usage` | ✅ (+ `/usage/logs`) |
 | `PUT /api/v1/quotas/{app_id}` | ✅ |
+
+Au-delà de la fiche, l'administrateur dispose d'un CRUD complet des comptes : `POST`, `GET`,
+`PATCH` (nom, e-mail) et `DELETE /api/v1/admin/users/{id}`, chaque action étant tracée dans
+le journal d'audit. La suppression retire les applications, clés et quotas du compte ;
+l'historique d'usage et l'audit sont conservés, anonymisés.
 
 Toutes les réponses suivent le format de l'Annexe A :
 

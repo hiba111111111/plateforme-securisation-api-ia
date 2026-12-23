@@ -1,8 +1,9 @@
 from app.core.timeutils import UtcDatetime
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.core.permissions import Role
 from app.models.application import Plan
+from schemas.auth import _clean_name, _normalize_email
 
 
 class QuotaUpdate(BaseModel):
@@ -58,3 +59,39 @@ class AuditOut(BaseModel):
     target_label: str | None
     reason: str | None
     details: str | None
+
+
+class UserCreate(BaseModel):
+    """Création d'un compte par l'admin : le mot de passe est généré (temporaire)."""
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(max_length=255)
+    full_name: str = Field(min_length=2, max_length=100)
+    role: Role = Role.CONSUMER  # l'admin peut créer un autre administrateur
+
+    _norm_email = field_validator("email", mode="after")(_normalize_email)
+    _name = field_validator("full_name")(_clean_name)
+
+
+class UserUpdate(BaseModel):
+    """Modification d'un compte par l'admin (nom, e-mail) ; au moins un champ."""
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: str | None = Field(default=None, min_length=2, max_length=100)
+    email: EmailStr | None = Field(default=None, max_length=255)
+
+    @field_validator("full_name")
+    @classmethod
+    def _name(cls, v):
+        return None if v is None else _clean_name(v)
+
+    @field_validator("email", mode="after")
+    @classmethod
+    def _email(cls, v):
+        return None if v is None else _normalize_email(v)
+
+    @model_validator(mode="after")
+    def _not_empty(self):
+        if self.full_name is None and self.email is None:
+            raise ValueError("Indiquez au moins un champ à modifier : full_name ou email")
+        return self

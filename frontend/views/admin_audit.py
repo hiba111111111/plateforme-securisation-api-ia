@@ -8,6 +8,8 @@ require("user:manage")
 page_header("Journal d'audit", "Qui a fait quoi, sur qui, pourquoi et quand (actions d'administration).")
 
 ACTIONS = {
+    "create_user": "Création de compte", "update_user": "Modification de compte",
+    "delete_user": "Suppression de compte",
     "suspend_user": "Suspension de compte", "activate_user": "Réactivation de compte",
     "change_role": "Changement de rôle", "unlock_user": "Déverrouillage",
     "revoke_sessions": "Révocation des sessions", "reset_password": "Réinitialisation du mot de passe",

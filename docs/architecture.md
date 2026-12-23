@@ -90,6 +90,7 @@ erDiagram
     APPLICATIONS ||--|| QUOTAS : "limites"
     USERS |o--o{ USAGE_LOGS : "auteur"
     APPLICATIONS |o--o{ USAGE_LOGS : "consommateur"
+    USERS |o--o{ AUDIT_LOGS : "admin auteur"
 
     USERS {
         int id PK
@@ -152,9 +153,31 @@ erDiagram
         string client_ip "visible admin, 90 j"
         string error_code
     }
+    LOGIN_FAILURES {
+        int id PK
+        string email "minuscules, UK avec ip"
+        string ip "UK avec email"
+        int failures
+        datetime locked_until "15 min après 5 échecs"
+        datetime updated_at "purgé après 1 jour"
+    }
+    AUDIT_LOGS {
+        int id PK
+        datetime created_at
+        int admin_id FK "SET NULL"
+        string admin_email
+        string action "suspend_user, reset_password…"
+        string target_type "user | application"
+        int target_id
+        string target_label
+        string reason
+        string details
+    }
 ```
 
-Aucune colonne ne contient de secret en clair ni de texte analysé.
+Aucune colonne ne contient de secret en clair ni de texte analysé. `login_failures` limite la
+force brute par couple e-mail + IP (un attaquant ne peut pas bloquer le compte d'un autre depuis
+sa propre adresse) ; `audit_logs` est écrit dans la même transaction que l'action de l'admin.
 
 ## 4. Séquence : appel protégé au service IA
 
@@ -244,6 +267,9 @@ flowchart LR
     W1 & W2 -. "journaux" .-> SIEM["SIEM"]
 ```
 
+Configurations du reverse proxy fournies : [`deploy/Caddyfile`](../deploy/Caddyfile) et
+[`deploy/nginx.conf`](../deploy/nginx.conf) (voir le README, « Déploiement en HTTPS »).
+
 Écarts entre le prototype et cette cible : voir le §6 du [modèle de menace](modele_menace.md).
 
 ## 8. Choix techniques
@@ -256,6 +282,7 @@ flowchart LR
 | Clés et refresh tokens | **HMAC-SHA256 + pepper** | jetons à haute entropie : un hachage lent est inutile ; le pepper hors base rend une copie de la base inexploitable |
 | Sessions | **JWT court + refresh opaque rotatif** | JWT vérifiable sans base ; refresh révocable et détecteur de vol |
 | Révocation immédiate des JWT | **`token_version`** dans le jeton | une lecture de l'utilisateur, déjà nécessaire pour le rôle |
-| Quotas | **fenêtres fixes** en mémoire | simples, déterministes, testables avec une horloge simulée ; Redis en production |
+| Quotas | **fenêtres fixes** en mémoire | simples, déterministes, testables avec une horloge simulée ; rechargés depuis `usage_logs` au redémarrage ; Redis en production |
+| Session du portail | **cookie opaque** + jetons côté serveur | la connexion survit à F5 sans qu'aucun jeton n'atteigne le navigateur ; cookie `SameSite=Strict`, lié au navigateur |
 | Modèle IA | **DistilBERT multilingue** (`lxyuan/…-sentiments-student`) | français et anglais, 3 classes, ~540 Mo, ~70 ms sur CPU |
 | Portail | **Streamlit** | prototypage rapide en Python ; environnement séparé (conflit de version de starlette) |
