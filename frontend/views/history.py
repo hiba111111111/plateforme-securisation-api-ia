@@ -16,11 +16,15 @@ app_options = {a["id"]: a["name"] for a in (apps.data or [])}
 f1, f2, f3, f4 = st.columns([2, 1, 2, 1])
 app_id = f1.selectbox("Application", [None, *app_options],
                       format_func=lambda i: "Toutes" if i is None else app_options[i])
-status_code = f2.selectbox("Code HTTP", [None, 200, 401, 403, 404, 422, 429, 503],
+status_code = f2.selectbox("Code HTTP", [None, 200, 201, 204, 400, 401, 403, 404, 409, 411, 413, 422, 429, 500, 503],
                            format_func=lambda c: "Tous" if c is None else str(c))
 error_code = f3.text_input("Code d'erreur", placeholder="ex. QUOTA_EXCEEDED").strip().upper() or None
 page_size = f4.selectbox("Par page", [20, 50, 100])
 
+filters = (app_id, status_code, error_code, page_size)
+if st.session_state.get("hist_filters") != filters:  # filtre changé : retour à la page 1
+    st.session_state["hist_filters"] = filters
+    st.session_state["hist_page"] = 1
 page = st.session_state.get("hist_page", 1)
 res = api.get("/usage/logs", params={
     "page": page, "page_size": page_size, "status_code": status_code, "error_code": error_code,
@@ -39,9 +43,7 @@ rows = [{
     "Date": fmt_dt(i["timestamp"]),
     "Application": app_options.get(i["application_id"], "—"),
     "Clé": i["key_prefix"] or "—",
-    "Auth": i["auth_method"] or "—",
-    "Méthode": i["method"],
-    "Endpoint": i["endpoint"],
+    "Endpoint": f"{i['method']} {i['endpoint']}",  # colonnes Auth / Méthode fusionnées : tableau plus étroit
     "Statut": i["status_code"],
     "Erreur": i["error_code"] or "",
     "Durée (ms)": i["duration_ms"],

@@ -76,7 +76,7 @@ def _menu(session) -> dict[str, list[str]]:
 
 def test_menu_consumer():
     assert _menu(_user("consumer")) == {
-        "Mon espace": ["dashboard.py", "applications.py", "playground.py"]}
+        "Mon espace": ["dashboard.py", "applications.py", "playground.py", "account.py"]}
 
 
 def test_menu_developer():
@@ -86,7 +86,8 @@ def test_menu_developer():
 
 def test_menu_admin():
     m = _menu(_admin())
-    assert m["Administration"] == ["admin_overview.py", "admin_users.py", "admin_apps.py"]
+    assert m["Administration"] == ["admin_overview.py", "admin_users.py", "admin_apps.py",
+                                   "admin_audit.py"]
     assert "Développeur" in m
 
 
@@ -136,7 +137,8 @@ def test_login_form_wrong_password_shows_error():
 @pytest.mark.parametrize("role", ["consumer", "developer"])
 def test_common_pages_render(role):
     s = _user(role)
-    for view in ("views/dashboard.py", "views/applications.py", "views/playground.py"):
+    for view in ("views/dashboard.py", "views/applications.py", "views/playground.py",
+                 "views/account.py"):
         at = _page(view, s)
         assert not at.exception, (view, at.exception)
 
@@ -162,7 +164,7 @@ def test_developer_pages():
 def test_admin_pages_render():
     s = _admin()
     for view in ("views/admin_overview.py", "views/admin_users.py", "views/admin_apps.py",
-                 "views/history.py", "views/docs.py", "views/dashboard.py"):
+                 "views/admin_audit.py", "views/history.py", "views/docs.py", "views/dashboard.py"):
         at = _page(view, s)
         assert not at.exception, (view, at.exception)
         assert "pas accès" not in _text(at), view
@@ -246,3 +248,58 @@ def test_admin_suspends_user_from_portal_and_user_session_ends():
     # Côté victime : sa page suivante la déconnecte
     vat = _page("views/dashboard.py", victim)
     assert "auth" not in vat.session_state
+
+
+# ---------------- Mot de passe, audit, suppression (points 28, 31, 34) ----------------
+
+def test_change_password_from_portal_ends_session():
+    s = _user()
+    at = _page("views/account.py", s)
+    at.text_input[0].input(PWD)
+    at.text_input[1].input("N0uveauPassw0rd")
+    at.text_input[2].input("N0uveauPassw0rd")
+    next(b for b in at.button if b.label == "Changer le mot de passe").click().run()
+    assert not at.exception
+    assert "auth" not in at.session_state  # déconnecté
+    assert httpx.post(f"{API}/auth/login", json={"email": s["user"]["email"],
+                                                 "password": "N0uveauPassw0rd"}).status_code == 200
+
+
+def test_change_password_mismatch_is_caught_in_portal():
+    s = _user()
+    at = _page("views/account.py", s)
+    at.text_input[0].input(PWD)
+    at.text_input[1].input("N0uveauPassw0rd")
+    at.text_input[2].input("Different0Pass")
+    next(b for b in at.button if b.label == "Changer le mot de passe").click().run()
+    assert "ne correspondent pas" in _text(at) and "auth" in at.session_state
+
+
+def test_admin_resets_password_and_sees_it_in_audit():
+    victim = _user()
+    at = _page("views/admin_users.py", _admin())
+    at.text_input[0].input(victim["user"]["email"]).run()
+    next(sb for sb in at.selectbox if sb.label == "Utilisateur").set_value(
+        victim["user"]["id"]).run()
+    next(c for c in at.checkbox if c.label == "Je confirme la réinitialisation").check()
+    next(b for b in at.button if b.label == "Réinitialiser").click().run()
+    assert not at.exception
+    temporary = at.code[0].value  # affiché une seule fois
+    assert httpx.post(f"{API}/auth/login", json={"email": victim["user"]["email"],
+                                                 "password": temporary}).status_code == 200
+    audit = _page("views/admin_audit.py", _admin())
+    table = audit.dataframe[0].value
+    assert any(victim["user"]["email"] in c for c in table["Cible"])
+    assert "Réinitialisation du mot de passe" in set(table["Action"])
+
+
+def test_owner_deletes_app_from_portal():
+    s = _user()
+    name = "Suppr " + uuid.uuid4().hex[:6]
+    app = httpx.post(f"{API}/apps", json={"name": name}, headers=_auth_headers(s)).json()["data"]
+    at = _page("views/applications.py", s)
+    next(t for t in at.text_input if t.key == f"del_{app['id']}").input(name)
+    next(b for b in at.button if b.label == "Supprimer définitivement").click().run()
+    assert not at.exception
+    r = httpx.get(f"{API}/apps/{app['id']}", headers=_auth_headers(s))
+    assert r.status_code == 404

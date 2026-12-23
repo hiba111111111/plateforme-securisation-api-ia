@@ -94,9 +94,10 @@ Un JWT y est refusé (`test_jwt_is_not_accepted_on_api_key_endpoint`).
 | Tableau de bord | résumé | + latences, p95, endpoints | + toutes les applications |
 | Applications & clés | ✅ | ✅ | ✅ |
 | Bac à sable IA | ✅ | ✅ | ✅ |
+| Mon compte (mot de passe) | ✅ | ✅ | ✅ |
 | Historique des appels | — | ✅ | ✅ + IP |
 | Documentation API | — | ✅ | ✅ |
-| Vue d'ensemble, Utilisateurs, Applications & quotas | — | — | ✅ |
+| Vue d'ensemble, Utilisateurs, Applications & quotas, Journal d'audit | — | — | ✅ |
 
 ## 6. Codes de refus
 

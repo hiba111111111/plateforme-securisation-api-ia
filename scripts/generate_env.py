@@ -3,7 +3,9 @@
     python scripts/generate_env.py              # écrit ./.env (refuse d'écraser)
     python scripts/generate_env.py --out x.env  # autre destination
 
-- JWT_SECRET_KEY et API_KEY_PEPPER : 64 octets aléatoires (module `secrets`).
+- JWT_SECRET_KEY, API_KEY_PEPPER et PORTAL_PROXY_SECRET : 64 octets aléatoires (`secrets`).
+- Si .env existe déjà, il n'est jamais écrasé : seuls les secrets ajoutés depuis
+  (ex. PORTAL_PROXY_SECRET) sont complétés, sans être affichés.
 - ADMIN_PASSWORD : aléatoire, conforme à la politique (minuscule, majuscule, chiffre).
 - Le mot de passe admin est affiché UNE fois dans la console ; il reste dans .env,
   qui est ignoré par Git.
@@ -15,6 +17,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Secrets apparus après la première version : complétés aussi dans un .env existant
+LATER_SECRETS = ("PORTAL_PROXY_SECRET",)
 
 
 def admin_password() -> str:
@@ -33,7 +37,19 @@ def main() -> int:
     args = ap.parse_args()
     out = Path(args.out)
     if out.exists():
-        print(f"{out} existe déjà : rien n'est modifié.")
+        text = out.read_text(encoding="utf-8")
+        keys = {l.split("=", 1)[0].strip() for l in text.splitlines() if "=" in l}
+        missing = {k: secrets.token_urlsafe(64) for k in LATER_SECRETS if k not in keys}
+        if not missing:
+            print(f"{out} existe déjà : rien n'est modifié.")
+            return 0
+        raw = out.read_bytes()
+        eol = b"\r\n" if b"\r\n" in raw else b"\n"
+        addition = (b"" if raw.endswith((b"\n", b"\r")) else eol) + b"".join(
+            f"{k}={v}".encode() + eol for k, v in missing.items())
+        with out.open("ab") as f:  # ajout à la fin : le reste du fichier n'est pas réécrit
+            f.write(addition)
+        print(f"{out} existe déjà : secret(s) ajouté(s) sans affichage : {', '.join(missing)}")
         return 0
 
     generated = {
@@ -41,6 +57,7 @@ def main() -> int:
         "API_KEY_PEPPER": secrets.token_urlsafe(64),
         "ADMIN_EMAIL": args.admin_email,
         "ADMIN_PASSWORD": admin_password(),
+        **{k: secrets.token_urlsafe(64) for k in LATER_SECRETS},
     }
     lines = []
     for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines():

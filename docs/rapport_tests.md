@@ -6,10 +6,10 @@
 
 | Campagne | Outil | Résultat |
 |---|---|---|
-| Tests unitaires, d'intégration, de validation et de sécurité (backend) | pytest | **180 / 180 réussis** |
+| Tests unitaires, d'intégration, de validation et de sécurité (backend) | pytest | **239 / 239 réussis** |
 | Tests du service IA avec le vrai modèle DistilBERT | pytest (`RUN_SLOW=1`) | **12 réussis + 4 limites connues documentées** (`xfail`) |
-| Couverture de code (backend, avec le vrai modèle) | pytest-cov | **97 %** (1 614 instructions) |
-| Tests du portail Streamlit contre le vrai backend | pytest + `streamlit.testing.AppTest` | **16 / 16 réussis** |
+| Couverture de code (backend, avec le vrai modèle) | pytest-cov | **97 %** (1 876 instructions) |
+| Tests du portail Streamlit contre le vrai backend | pytest + `streamlit.testing.AppTest` | **20 / 20 réussis** |
 | Parcours réel dans un navigateur (Microsoft Edge) | Playwright | Réussi, 0 exception affichée |
 | Test de charge (moyenne, p95, impact du contrôle d'accès) | `load_tests/load_test.py` | Voir [rapport_performance.md](rapport_performance.md) |
 | Audit « aucun secret dans les journaux ni en base » sur serveur réel | `load_tests/audit_secrets.py` | **11 / 11 secrets absents** |
@@ -36,7 +36,7 @@
 | Sécurité | absence de jeton, jeton invalide, rôle insuffisant, quota dépassé, force brute, limite par IP, corps trop volumineux (413) | voir §2 |
 | Service IA | exemples représentatifs FR / EN, cas ambigus, sarcasme, texte tronqué au-delà de 512 tokens, modèle en chargement (503), panne du modèle (503) | `test_ai_real_model.py`, `test_step4_gateway.py` |
 | Performance | moyenne, p50, **p95**, p99, débit, montée en charge | [rapport_performance.md](rapport_performance.md) |
-| Non-régression | la suite complète est rejouée à chaque étape : 6 → 35 → 69 → 101 → 158 → 173 → 179 → 180 tests, sans régression | — |
+| Non-régression | la suite complète est rejouée à chaque étape : 6 → 35 → 69 → 101 → 158 → 173 → 179 → 180 → 239 tests, sans régression | — |
 
 ## 4. Couverture de code
 

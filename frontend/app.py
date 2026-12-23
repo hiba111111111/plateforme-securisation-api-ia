@@ -1,6 +1,6 @@
 """Portail de la plateforme de gestion et de sécurisation des APIs intelligentes.
 
-Lancement :  streamlit run frontend/app.py
+Lancement :  cd frontend && streamlit run app.py   (depuis frontend/ : thème de .streamlit/config.toml)
 Variable :   API_BASE_URL (défaut http://127.0.0.1:8000/api/v1)
 
 Le menu dépend des permissions renvoyées par l'API (/auth/me) : consommateur,
@@ -13,14 +13,26 @@ import streamlit as st
 
 import api_client as api
 from navigation import visible_pages
-from ui import role_badge
+from ui import ASSETS, inject_css, user_card
 
 VIEWS = Path(__file__).resolve().parent / "views"
 
-st.set_page_config(page_title="API Security Platform", page_icon=":material/shield_lock:",
+st.set_page_config(page_title="API Security Platform", page_icon=str(ASSETS / "icon.svg"),
                    layout="wide")
+inject_css()
+
+import streamlit.components.v1 as components  # noqa: E402
+
+
+def _apply_cookie() -> None:
+    if script := api.cookie_script():
+        components.html(script, height=0)
+
+
+api.restore_session()  # F5 / nouvel onglet : reprend la session (cookie apisec_sid)
 
 if not api.is_logged_in():
+    _apply_cookie()
     st.navigation([st.Page(VIEWS / "login.py", title="Connexion", icon=":material/login:")],
                   position="hidden").run()
     st.stop()
@@ -32,10 +44,11 @@ sections = {
     for section, pages in visible_pages(user.get("permissions", [])).items()
 }
 nav = st.navigation(sections)
+_apply_cookie()
+st.logo(str(ASSETS / "logo.svg"), size="large", icon_image=str(ASSETS / "icon.svg"))
 
 with st.sidebar:
-    st.markdown(f"**{user.get('full_name', '')}**  \n{user.get('email', '')}")
-    st.markdown(role_badge(user.get("role", "")))
+    user_card(user)
     if user.get("role") == "consumer":
         st.caption("Le rôle *Développeur* donne accès à l'historique détaillé, "
                    "aux métriques techniques et à la documentation.")

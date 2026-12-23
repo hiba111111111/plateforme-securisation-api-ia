@@ -167,9 +167,11 @@ def test_account_locked_after_max_failed_attempts(client, db_session):
     assert r.json()["error"]["code"] == "ACCOUNT_LOCKED"
     assert int(r.headers["Retry-After"]) > 0
 
-    # Fin du verrouillage → connexion possible et compteur remis à zéro
+    # Fin du verrouillage (verrou porté par le couple e-mail + IP) → connexion possible
+    from app.models import LoginFailure
     user = db_session.query(User).one()
-    user.locked_until = utcnow() - timedelta(seconds=1)
+    for row in db_session.query(LoginFailure).all():
+        row.locked_until = utcnow() - timedelta(seconds=1)
     db_session.commit()
     assert login(client).status_code == 200
     db_session.refresh(user)

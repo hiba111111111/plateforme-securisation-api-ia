@@ -1,0 +1,38 @@
+# Déploiement HTTPS avec Caddy (certificats Let's Encrypt obtenus et renouvelés automatiquement).
+#
+# Remplacer portail.exemple.ma et api.exemple.ma par vos noms de domaine (DNS pointant
+# vers le serveur), puis :   caddy run --config deploy/Caddyfile
+#
+# L'API et le portail n'écoutent QUE sur 127.0.0.1 : seul Caddy est exposé (ports 80/443).
+#   API     : uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+#   Portail : PORTAL_TRUST_PROXY=1 streamlit run app.py --server.address 127.0.0.1 --server.port 8501
+# Dans .env : ENVIRONMENT=production (active HSTS, masque /docs) et
+#             CORS_ORIGINS=https://portail.exemple.ma
+
+{
+	# Le port 80 ne sert qu'à rediriger vers HTTPS (fait automatiquement par Caddy)
+	servers {
+		protocols h1 h2
+	}
+}
+
+portail.exemple.ma {
+	encode gzip
+	# Streamlit utilise un WebSocket (/_stcore/stream) : Caddy le relaie sans réglage
+	reverse_proxy 127.0.0.1:8501 {
+		# Caddy écrit lui-même X-Forwarded-For avec l'IP du client (lue par PORTAL_TRUST_PROXY=1)
+		header_up X-Forwarded-Proto {scheme}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}
+
+api.exemple.ma {
+	encode gzip
+	reverse_proxy 127.0.0.1:8000
+	header -Server
+}

@@ -63,6 +63,17 @@ def generate_opaque_token() -> str:
     return secrets.token_urlsafe(48)
 
 
+def generate_temporary_password(length: int = 16) -> str:
+    """Mot de passe temporaire conforme à la politique (minuscule, majuscule, chiffre)."""
+    import string
+    alphabet = string.ascii_letters + string.digits
+    while True:
+        pwd = "".join(secrets.choice(alphabet) for _ in range(length))
+        if any(c.islower() for c in pwd) and any(c.isupper() for c in pwd) and any(
+                c.isdigit() for c in pwd):
+            return pwd
+
+
 # ---------- JWT ----------
 
 class TokenError(Exception):

@@ -5,12 +5,13 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_permission
 from app.core.database import get_db
 from app.core.permissions import ROLE_PERMISSIONS, Permission, Role
-from app.core.responses import success
+from app.core.responses import NO_STORE, success
+from app.core.timeutils import as_aware, utcnow
 from app.models import User
 from app.services.admin_service import AdminService
 from app.services.application_service import ApplicationService
 from app.services.usage_service import UsageService
-from schemas.admin import PlanUpdate, RoleUpdate, StatusUpdate
+from schemas.admin import AuditOut, PasswordReset, PlanUpdate, RoleUpdate, StatusUpdate
 from schemas.auth import UserOut
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
@@ -21,7 +22,8 @@ _manage_apps = require_permission(Permission.APP_MANAGE)
 
 def _user_out(user: User) -> dict:
     data = UserOut.model_validate(user).model_dump(mode="json")
-    data["locked_until"] = user.locked_until.isoformat() if user.locked_until else None
+    locked = as_aware(user.locked_until)
+    data["locked_until"] = locked.isoformat() if locked and locked > utcnow() else None
     data["failed_login_attempts"] = user.failed_login_attempts
     return data
 
@@ -91,6 +93,31 @@ def unlock_user(
     user_id: int, admin: User = Depends(_manage_users), db: Session = Depends(get_db),
 ):
     return success(_user_out(AdminService(db).unlock_user(admin, user_id)), "Compte déverrouillé")
+
+
+@router.post("/users/{user_id}/reset-password",
+             summary="Réinitialiser un mot de passe (temporaire, affiché une seule fois)")
+def reset_password(
+    user_id: int, data: PasswordReset | None = None,
+    admin: User = Depends(_manage_users), db: Session = Depends(get_db),
+):
+    temporary = AdminService(db).reset_password(admin, user_id, data.reason if data else None)
+    return success({"temporary_password": temporary},
+                   "Mot de passe réinitialisé : transmettez-le à l'utilisateur, il ne sera plus "
+                   "affiché", headers=NO_STORE)
+
+
+@router.get("/audit", summary="Journal d'audit des actions d'administration")
+def audit_log(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    action: str | None = Query(None, max_length=50),
+    _: User = Depends(_manage_users),
+    db: Session = Depends(get_db),
+):
+    data = AdminService(db).list_audit(page, page_size, action)
+    data["items"] = [AuditOut.model_validate(r).model_dump(mode="json") for r in data["items"]]
+    return success(data, f"{data['total']} action(s)")
 
 
 @router.post("/users/{user_id}/revoke-sessions", summary="Révoquer immédiatement toutes les sessions")

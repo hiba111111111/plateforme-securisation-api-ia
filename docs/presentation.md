@@ -16,7 +16,7 @@ Principe : une idée par diapositive, un chiffre ou un schéma plutôt qu'un par
 | 9 | **Quotas** | tableau Free / Pro / Enterprise ; 3 fenêtres ; chiffres 10 acceptés / 20 refusés, 16 ms contre 280 ms | « Partagés entre les clés d'une application : multiplier les clés ne contourne rien. » | 0:45 |
 | 10 | **Modèle de menace** | grille STRIDE 6 lignes × (menace phare, contre-mesure) + « 36 menaces, chacune reliée à un test » | Une phrase par lettre ; insister sur I (aucun secret dans les journaux) et E (22 tentatives d'escalade testées). | 1:15 |
 | 11 | **Service IA** | DistilBERT multilingue ; exemple de réponse ; tableau des 4 erreurs connues | « On documente les erreurs du modèle au lieu de les cacher ; `is_uncertain` en attrape 3 sur 4. » | 0:45 |
-| 12 | **Tests** | 212 tests · 97 % de couverture · 11/11 secrets absents · 54 requêtes Postman | Plan minimal de la fiche couvert à 100 %. | 0:45 |
+| 12 | **Tests** | 275 tests · 97 % de couverture · 11/11 secrets absents · 54 requêtes Postman | Plan minimal de la fiche couvert à 100 %. | 0:45 |
 | 13 | **Performance** | graphique en barres p95 sans / avec contrôle (1 090 / 1 135 ms) ; **+4,1 % / 1 % du temps serveur** | « Le contrôle d'accès coûte 5 ms ; le facteur limitant est le modèle, ~11 req/s sur CPU. » | 1:00 |
 | 14 | **Ce que la mesure a révélé** | 3 défauts trouvés par le test de charge, avant / après (passerelle 199 → 15 ms ; 500 → 0) | « Des bugs invisibles aux tests fonctionnels, visibles à 10 utilisateurs simultanés. » | 0:45 |
 | 15 | **Limites et perspectives** | Redis, PostgreSQL, TLS, MFA admin, gestionnaire de secrets, GPU | Ce qui manque pour la production, et comment le faire. → **Démonstration** | 0:45 |

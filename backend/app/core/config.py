@@ -5,6 +5,7 @@ si JWT_SECRET_KEY ou API_KEY_PEPPER sont absents ou trop courts.
 """
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -18,7 +19,7 @@ class Settings(BaseSettings):
     )
 
     APP_NAME: str = "API Security Platform"
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: Literal["development", "test", "production"] = "development"
     API_V1_PREFIX: str = "/api/v1"
 
     DATABASE_URL: str = "sqlite:///./apisec.db"
@@ -41,6 +42,9 @@ class Settings(BaseSettings):
 
     # Limitation par IP des routes d'authentification (anti force brute multi-comptes)
     AUTH_RATE_LIMIT_PER_MINUTE: int = Field(default=20, gt=0)
+    # Secret partagé avec le portail : seul un appel qui le présente peut transmettre l'IP
+    # réelle du navigateur (X-Forwarded-For). Vide : l'IP vue est celle de la connexion TCP.
+    PORTAL_PROXY_SECRET: str | None = Field(default=None, min_length=32)
     # Taille maximale d'un corps de requête (octets)
     MAX_BODY_BYTES: int = Field(default=64 * 1024, gt=0)
 
@@ -56,6 +60,11 @@ class Settings(BaseSettings):
     AI_CONFIDENCE_THRESHOLD: float = Field(default=0.6, ge=0, le=1)
     AI_MAX_TEXT_LENGTH: int = Field(default=2000, gt=0)
 
+    @field_validator("PORTAL_PROXY_SECRET", mode="before")
+    @classmethod
+    def _empty_secret_is_disabled(cls, v):
+        return v or None  # « PORTAL_PROXY_SECRET= » vide : fonction désactivée
+
     @field_validator("JWT_ALGORITHM")
     @classmethod
     def _allowed_alg(cls, v: str) -> str:
@@ -67,6 +76,14 @@ class Settings(BaseSettings):
     def _no_benchmark_in_production(self):
         if self.BENCHMARK_MODE and self.ENVIRONMENT == "production":
             raise ValueError("BENCHMARK_MODE est interdit en production")
+        return self
+
+    @model_validator(mode="after")
+    def _strong_admin_password(self):
+        p = self.ADMIN_PASSWORD
+        if p and not (len(p) >= 10 and any(c.islower() for c in p)
+                      and any(c.isupper() for c in p) and any(c.isdigit() for c in p)):
+            raise ValueError("ADMIN_PASSWORD : 10 caractères minimum, minuscule, majuscule, chiffre")
         return self
 
     @property

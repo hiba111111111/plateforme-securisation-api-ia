@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 import api_client as api
-from ui import page_header, require, show_error
+from ui import PLAN_LABELS, ROLE_LABELS, activity_chart, page_header, require, show_error
 
 require("usage:read:all")
 page_header("Vue d'ensemble", "Supervision globale de la plateforme (24 dernières heures).")
@@ -36,21 +36,19 @@ c[3].metric("Latence p95", f"{p95:.1f} ms" if p95 is not None else "—")
 left, right = st.columns(2)
 with left:
     st.subheader("Rôles")
-    st.bar_chart(pd.Series(u["by_role"], name="Utilisateurs"))
+    st.bar_chart(pd.Series({ROLE_LABELS.get(r, r): n for r, n in u["by_role"].items()},
+                           name="Utilisateurs"), color="#4F46E5")
 with right:
     st.subheader("Plans")
-    st.bar_chart(pd.Series(a["by_plan"], name="Applications"))
+    st.bar_chart(pd.Series({PLAN_LABELS.get(p, p): n for p, n in a["by_plan"].items()},
+                           name="Applications"), color="#0EA5E9")
 
 full = api.get("/usage", params={"scope": "all", "period": "day"})
 if full.ok:
     f = full.data
     st.subheader("Activité (24 h)")
     if f["timeline"]:
-        df = pd.DataFrame(f["timeline"])
-        df["bucket"] = pd.to_datetime(df["bucket"]).dt.tz_convert(None)
-        df["Acceptés"] = df["calls"] - df["refused"]
-        st.bar_chart(df.rename(columns={"refused": "Refusés"}).set_index("bucket")[
-            ["Acceptés", "Refusés"]], color=["#2563EB", "#DC2626"])
+        activity_chart(f["timeline"])
 
     left, right = st.columns(2)
     with left:
@@ -58,16 +56,16 @@ if full.ok:
         top = sorted(f["applications"], key=lambda x: -x["calls_in_period"])[:10]
         if top:
             st.dataframe(pd.DataFrame([{
-                "Application": x["name"], "Plan": x["plan"], "Appels": x["calls_in_period"],
-                "Quota jour": x["quota"]["day"]["ratio"] or 0,
+                "Application": x["name"], "Plan": PLAN_LABELS.get(x["plan"], x["plan"]), "Appels": x["calls_in_period"],
+                "Quota jour": round(100 * (x["quota"]["day"]["ratio"] or 0), 1),  # en %
             } for x in top]), hide_index=True, use_container_width=True, column_config={
                 "Quota jour": st.column_config.ProgressColumn(
-                    "Quota jour", min_value=0, max_value=1, format="%.0f%%"),
+                    "Quota jour", min_value=0, max_value=100, format="%.0f%%"),
             })
     with right:
         st.subheader("Refus par raison")
         if usage["refusals_by_reason"]:
-            st.bar_chart(pd.Series(usage["refusals_by_reason"], name="Refus"), horizontal=True)
+            st.bar_chart(pd.Series(usage["refusals_by_reason"], name="Refus"), horizontal=True, color="#EF4444")
         else:
             st.caption("Aucun refus.")
 

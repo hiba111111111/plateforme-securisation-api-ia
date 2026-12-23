@@ -1,13 +1,21 @@
 import streamlit as st
 
 import api_client as api
-from ui import show_error
+from ui import show_error, svg_data_uri
 
 _, center, _ = st.columns([1, 2, 1])
 
 with center:
-    st.title(":material/shield_lock: API Security Platform")
-    st.caption("Portail de gestion et de sécurisation des APIs intelligentes")
+    st.markdown(
+        f'<div class="lg-hero"><img src="{svg_data_uri("icon.svg")}" alt="">'
+        '<h1>API Security Platform</h1>'
+        "<p>Portail de gestion et de sécurisation des APIs intelligentes</p></div>"
+        '<div class="lg-feats">'
+        "<div class=\"lg-feat\"><i>1</i><b>Accès contrôlé</b>JWT, rôles et permissions</div>"
+        "<div class=\"lg-feat\"><i>2</i><b>Clés &amp; quotas</b>Clés API révocables, plans Free / Pro</div>"
+        "<div class=\"lg-feat\"><i>3</i><b>Supervision</b>Appels, refus et latences en temps réel</div>"
+        "</div>",
+        unsafe_allow_html=True)
 
     if flash := st.session_state.pop("flash", None):
         st.warning(flash, icon=":material/info:")
@@ -64,4 +72,4 @@ with center:
 
     health = api.get("/health", auth=False)
     st.caption(f"API : {':green[en ligne]' if health.ok else ':red[hors ligne]'} · "
-               f"`{api.API_BASE_URL}`")
+               f"`{api.API_BASE_URL}` · EMSI Rabat — Groupe 13")

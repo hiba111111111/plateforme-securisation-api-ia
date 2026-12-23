@@ -16,6 +16,7 @@ PAGES: list[PageSpec] = [
     PageSpec("Mon espace", "dashboard.py", "Tableau de bord", ":material/dashboard:", default=True),
     PageSpec("Mon espace", "applications.py", "Applications & clés", ":material/key:"),
     PageSpec("Mon espace", "playground.py", "Bac à sable IA", ":material/psychology:"),
+    PageSpec("Mon espace", "account.py", "Mon compte", ":material/person:"),
     PageSpec("Développeur", "history.py", "Historique des appels", ":material/history:",
              "logs:read:own"),
     PageSpec("Développeur", "docs.py", "Documentation API", ":material/menu_book:", "docs:read"),
@@ -25,6 +26,8 @@ PAGES: list[PageSpec] = [
              "user:manage"),
     PageSpec("Administration", "admin_apps.py", "Applications & quotas", ":material/tune:",
              "app:manage"),
+    PageSpec("Administration", "admin_audit.py", "Journal d'audit", ":material/policy:",
+             "user:manage"),
 ]
 
 

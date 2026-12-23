@@ -27,14 +27,19 @@ api_key = st.text_input(
     help="Collez une clé générée dans « Applications & clés ». "
          "Elle n'est ni enregistrée ni journalisée.",
 )
+st.caption("Par sécurité, la clé n'est pas conservée : elle est à recoller après un changement de page.")
 
 ex_cols = st.columns(len(EXAMPLES))
 for col, (label, text) in zip(ex_cols, EXAMPLES.items()):
     if col.button(label, use_container_width=True):
         st.session_state["pg_text"] = text
 
+# Streamlit efface l'état d'un widget quand on change de page : on garde le texte à part
+if "pg_text" not in st.session_state:
+    st.session_state["pg_text"] = st.session_state.get("pg_text_keep", "")
 text = st.text_area("Texte à analyser", key="pg_text", height=110,
                     max_chars=model.get("max_text_length", 2000))
+st.session_state["pg_text_keep"] = text
 
 if st.button("Analyser", type="primary", icon=":material/send:", disabled=not api_key):
     if not text.strip():
@@ -62,7 +67,7 @@ if st.button("Analyser", type="primary", icon=":material/send:", disabled=not ap
                 index=[{"positive": "positif", "neutral": "neutre", "negative": "négatif"}[k]
                        for k in p["scores"]],
             )
-            st.bar_chart(scores, horizontal=True, height=180)
+            st.bar_chart(scores, horizontal=True, height=180, color="#4F46E5")
 
         with st.expander("Limites du modèle", icon=":material/warning:"):
             for lim in p["limitations"]:

@@ -27,7 +27,7 @@ l'empreinte est stockée, des **JWT** courts avec renouvellement par rotation, a
 sans jamais conserver de secret. Le service protégé est une **analyse de sentiment
 multilingue** (DistilBERT).
 
-La vérification compte **212 tests automatisés** (97 % de couverture du backend), un
+La vérification compte **275 tests automatisés** (97 % de couverture du backend), un
 audit montrant qu'**aucun des 11 secrets** manipulés n'apparaît dans les journaux ni en base,
 et un test de charge mesurant le coût du contrôle d'accès : **+4,1 % sur le p95** du
 service IA, soit **1 % du temps serveur**.
@@ -84,6 +84,7 @@ de passer à la suivante, la suite complète étant rejouée à chaque étape (n
 | 6 | Portail Streamlit et distinction des rôles | 173 + 16 portail |
 | 7 | Vérification : charge, audit des secrets, Postman | 179 + 16 + 16 |
 | 8 | Documentation et livraison | 180 + 16 + 16 |
+| 9 | Corrections de la relecture et nouvelles fonctions (mot de passe, audit, suppression, session, IP réelle) | 239 + 16 + 20 |
 
 ---
 
@@ -204,7 +205,7 @@ Deux contrôles successifs :
 | Besoin | Choix | Raison |
 |---|---|---|
 | API | FastAPI 0.115 | validation Pydantic, injection de dépendances, OpenAPI |
-| ORM | SQLAlchemy 2 | SQLite en dev, PostgreSQL en production par simple `DATABASE_URL` |
+| ORM | SQLAlchemy 2 | SQLite en dev, PostgreSQL en production (`DATABASE_URL` + pilote `psycopg`) |
 | Mots de passe | Argon2id | recommandation OWASP |
 | Clés, refresh tokens | HMAC-SHA256 + pepper | secrets à haute entropie : un hachage lent n'apporte rien ; le pepper rend une copie de la base inexploitable |
 | Sessions | JWT HS256 court + refresh opaque rotatif | vérification rapide, révocation possible, détection de vol |
@@ -287,7 +288,7 @@ exécuté sur CPU avec PyTorch.
 ### 5.2 Intégration
 
 - Chargement **en arrière-plan** au démarrage : l'API répond immédiatement, l'endpoint IA
-  renvoie `503 MODEL_LOADING` tant que le modèle n'est pas prêt.
+  renvoie `503 AI_SERVICE_UNAVAILABLE` (avec `Retry-After: 30`) tant que le modèle n'est pas prêt.
 - Entrée validée : 1 à 2 000 caractères, au moins une lettre ; tronquée à 512 tokens.
 - Inférence sérialisée par un verrou ; le temps d'**attente** et le temps de **calcul** sont
   mesurés séparément et renvoyés dans `Server-Timing`.
@@ -325,16 +326,18 @@ annoncée dans chaque réponse.
 
 | Partie | Lignes de Python | Contenu |
 |---|---:|---|
-| Backend (`app`, `ai`, `schemas`, `repositories`) | ~3 000 | API, sécurité, services, modèle |
-| Tests backend | ~1 640 | 196 tests (180 + 16 avec le vrai modèle) |
-| Portail (vues + tests) | ~1 440 | 9 pages, 16 tests |
+| Backend (`app`, `ai`, `schemas`, `repositories`) | ~3 500 | API, sécurité, services, modèle |
+| Tests backend | ~2 200 | 255 tests (239 + 16 avec le vrai modèle) |
+| Portail (vues + tests) | ~2 000 | 11 pages, 20 tests |
 | Outils (`load_tests`, `postman`, `scripts`) | ~900 | charge, audit, collection, installation |
 
 ### 6.2 Portail
 
 Le menu est construit à partir des **permissions** renvoyées par `/auth/me` : un
-consommateur voit 3 pages, un développeur 5, un administrateur 8. Les jetons ne vivent que
-dans la session Streamlit ; le jeton d'accès est renouvelé automatiquement à l'expiration.
+consommateur voit 4 pages, un développeur 6, un administrateur 10. Les jetons restent côté
+serveur, dans la session Streamlit ; le navigateur ne reçoit qu'un identifiant de session
+aléatoire (cookie `SameSite=Strict`, lié au navigateur), ce qui garde la connexion après F5
+sans exposer de jeton. Le jeton d'accès est renouvelé automatiquement à l'expiration.
 
 ![Clé affichée une seule fois](captures/01_cle_affichee_une_fois.png)
 *Figure 1 — Création d'une clé : affichée une seule fois, puis seul le préfixe reste visible.*
@@ -354,6 +357,12 @@ dans la session Streamlit ; le jeton d'accès est renouvelé automatiquement à 
 ![Gestion des utilisateurs](captures/06_admin_utilisateurs.png)
 *Figure 6 — Gestion des utilisateurs : suspension, rôle, déverrouillage, révocation des sessions.*
 
+![Mon compte](captures/07_mon_compte.png)
+*Figure 7 — Mon compte : changement du mot de passe ; toutes les sessions sont ensuite fermées.*
+
+![Journal d'audit](captures/08_journal_audit.png)
+*Figure 8 — Journal d'audit : qui a fait quoi, sur qui, pourquoi et quand (base de démonstration).*
+
 ### 6.3 Difficultés rencontrées
 
 | Difficulté | Solution |
@@ -372,10 +381,10 @@ Rapport détaillé : [rapport_tests.md](rapport_tests.md).
 
 | Campagne | Résultat |
 |---|---|
-| Backend : unitaires, intégration, validation, sécurité | **180 / 180** |
+| Backend : unitaires, intégration, validation, sécurité | **239 / 239** |
 | Service IA avec le vrai modèle | **12 réussis + 4 limites documentées** |
 | Couverture du backend | **97 %** |
-| Portail contre le vrai backend | **16 / 16** |
+| Portail contre le vrai backend | **20 / 20** |
 | Parcours réel dans Microsoft Edge | réussi, 0 exception |
 | Audit des secrets sur serveur réel | **11 / 11 absents** du journal et de la base |
 | Collection Postman (Newman) | **54 requêtes, 203 / 203 assertions, 0 échec** |
@@ -403,8 +412,9 @@ contrôle d'accès.
 | **Service IA — moyenne** | 818,8 ms | 835,2 ms | **+2,0 %** |
 | **Service IA — p95** | 1 090,3 ms | 1 134,9 ms | **+4,1 %** |
 
-Le contrôle d'accès coûte **4,9 ms** côté serveur pour un utilisateur seul et **22,6 ms**
-sous 10 utilisateurs simultanés (contention sur la base et le GIL). C'est important pour un
+Sur l'endpoint minimal `/bench/ping-protected`, le contrôle d'accès coûte **4,9 ms** côté
+serveur pour un utilisateur seul et **22,6 ms** sous 10 utilisateurs simultanés (contention sur
+la base et le GIL). Sur l'appel IA, il coûte **8,4 ms** sous 10 utilisateurs. C'est important pour un
 endpoint vide, mais **négligeable devant l'inférence** : **1 %** du temps serveur du service IA.
 
 ### 8.2 Quotas

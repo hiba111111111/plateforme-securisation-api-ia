@@ -53,9 +53,10 @@ $apiProc = Start-Process powershell -PassThru -WorkingDirectory "$Root\backend" 
     "$ai`$host.UI.RawUI.WindowTitle='API :$api'; ..\.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port $api"
 )
 # Le portail n'écoute que sur cette machine (pas d'accès depuis le Wi-Fi)
-$portalProc = Start-Process powershell -PassThru -WorkingDirectory $Root -ArgumentList @(
+# Lancé depuis frontend\ : Streamlit n'y lit .streamlit\config.toml (thème, réglages) que là
+$portalProc = Start-Process powershell -PassThru -WorkingDirectory "$Root\frontend" -ArgumentList @(
     "-NoExit", "-Command",
-    "`$env:API_BASE_URL='$apiUrl'; `$host.UI.RawUI.WindowTitle='Portail :$portal'; .venv-frontend\Scripts\python -m streamlit run frontend\app.py --server.port $portal --server.address localhost --server.headless true"
+    "`$env:API_BASE_URL='$apiUrl'; `$host.UI.RawUI.WindowTitle='Portail :$portal'; ..\.venv-frontend\Scripts\python -m streamlit run app.py --server.port $portal --server.address localhost --server.headless true"
 )
 Set-Content -Path "$RunDir\pids.txt" -Value @($apiProc.Id, $portalProc.Id) -Encoding ascii
 

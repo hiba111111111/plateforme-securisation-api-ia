@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
@@ -32,6 +32,18 @@ def list_apps(
     service = ApplicationService(db)
     apps = service.list_for(user, scope_all=(scope == "all"))
     return success(service.to_out(apps), f"{len(apps)} application(s)")
+
+
+@router.delete("/{app_id}", status_code=204,
+               summary="Supprimer une application (propriétaire, ou admin avec motif tracé)")
+def delete_app(
+    app_id: int,
+    reason: str | None = Query(None, max_length=255),
+    user: User = Depends(require_permission(Permission.APP_CREATE)),
+    db: Session = Depends(get_db),
+):
+    ApplicationService(db).delete(user, app_id, reason)
+    return Response(status_code=204)
 
 
 @router.get("/{app_id}", summary="Détail d'une application")

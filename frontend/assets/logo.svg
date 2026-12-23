@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="48" viewBox="0 0 260 48">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#0EA5E9"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="4" width="40" height="40" rx="11" fill="url(#g)"/>
+  <path d="M22 12 L32 16 V24 C32 30 27.8 34.6 22 36 C16.2 34.6 12 30 12 24 V16 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M17.5 24 L21 27.5 L27 20.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="52" y="22" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#0F172A">API Security</text>
+  <text x="52" y="39" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#64748B" letter-spacing="1.2">PLATFORM</text>
+</svg>

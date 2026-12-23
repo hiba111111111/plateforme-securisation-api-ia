@@ -1,4 +1,7 @@
 from datetime import datetime, timezone
+from typing import Annotated
+
+from pydantic import AfterValidator
 
 
 def utcnow() -> datetime:
@@ -10,3 +13,7 @@ def as_aware(dt: datetime | None) -> datetime | None:
     if dt is None:
         return None
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+# Dates renvoyées par l'API : toujours avec le fuseau UTC (SQLite le perd)
+UtcDatetime = Annotated[datetime, AfterValidator(as_aware)]

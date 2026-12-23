@@ -69,7 +69,7 @@ Transition : « Omar va montrer comment nous avons vérifié tout cela. »
 
 | # | Diapositive | La phrase à dire (simple) |
 |---:|---|---|
-| 12 | Tests | « 212 tests automatisés, 97 % du code testé, et un audit qui prouve qu'aucun des 11 secrets n'apparaît dans les journaux ni en base. » |
+| 12 | Tests | « 275 tests automatisés, 97 % du code testé, et un audit qui prouve qu'aucun des 11 secrets n'apparaît dans les journaux ni en base. » |
 | 13 | Performance | « La sécurité coûte environ 5 millisecondes, soit **1 % du temps** d'un appel IA. C'est le modèle qui est lent, pas la sécurité. » |
 | 14 | Ce que la mesure a révélé | « Le test de charge a trouvé trois bugs invisibles aux tests normaux. Nous les avons corrigés : zéro erreur sur plus de 7 300 requêtes. » |
 | 15 | Limites | « C'est un prototype. Pour la production : Redis, PostgreSQL, HTTPS, double authentification pour l'admin. » |
@@ -150,7 +150,7 @@ Le mot de passe admin : `Select-String "ADMIN_" .env`.
 | Quelle est la différence entre authentification et autorisation ? | Authentification : **qui es-tu ?** (clé, mot de passe). Autorisation : **as-tu le droit ?** (permissions). 401 contre 403. |
 | Pourquoi FastAPI ? | Validation automatique des données, documentation Swagger générée, système de dépendances idéal pour chaîner les contrôles de sécurité. |
 | Pourquoi Streamlit pour le portail ? | Rapide à développer en Python. Et le portail n'a aucun privilège : la sécurité est entièrement dans l'API. |
-| Pourquoi SQLite ? | Suffisant pour un prototype, sans installation. Le code passe à PostgreSQL en changeant une seule variable (`DATABASE_URL`). |
+| Pourquoi SQLite ? | Suffisant pour un prototype, sans installation. Le code passe à PostgreSQL en changeant `DATABASE_URL` et en installant le pilote `psycopg` ; le code SQLAlchemy ne change pas. |
 | Comment vous êtes-vous réparti le travail ? | Répondre honnêtement, chacun sa partie, en cohérence avec la répartition des diapositives. |
 | Qu'avez-vous appris ? | Que la sécurité se **prouve** par des tests ; que la mesure révèle des bugs invisibles autrement ; qu'il faut documenter les limites d'un modèle d'IA. |
 | Avez-vous utilisé une IA pour développer ? | Répondre **honnêtement**, selon les règles du module. Si oui : dire comment, et montrer que vous comprenez et avez vérifié chaque partie (tests, démonstration). |
@@ -176,7 +176,7 @@ Le mot de passe admin : `Select-String "ADMIN_" .env`.
 | Comment avez-vous mesuré l'impact du contrôle d'accès ? | Deux endpoints identiques, l'un protégé, l'autre non, appelés en alternance aléatoire sous la même charge. Résultat : +4,1 % sur le p95, 1 % du temps serveur. |
 | Pourquoi la latence monte avec la charge ? | Le modèle traite une requête à la fois sur le processeur (~11 par seconde). Le reste est de l'attente devant le modèle ; la passerelle reste à 5–15 ms. |
 | Et HTTPS ? | En production, un reverse proxy (Nginx) termine le TLS ; l'application envoie déjà l'en-tête HSTS en mode production. |
-| Que se passe-t-il si le modèle n'est pas chargé ? | L'API démarre quand même ; l'endpoint IA répond `503 MODEL_LOADING` jusqu'à ce que le modèle soit prêt. |
+| Que se passe-t-il si le modèle n'est pas chargé ? | L'API démarre quand même ; l'endpoint IA répond `503 AI_SERVICE_UNAVAILABLE` (avec `Retry-After: 30`) jusqu'à ce que le modèle soit prêt. |
 | Pourquoi le modèle se trompe sur le sarcasme ? | Il juge les mots (« bravo », « génial ») sans comprendre l'ironie. On l'indique dans chaque réponse, et l'indicateur `is_uncertain` signale les prédictions peu sûres. |
 
 Si vous ne savez pas : « Bonne question ; ce n'est pas implémenté dans notre prototype, mais on

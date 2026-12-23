@@ -1,7 +1,6 @@
-from datetime import datetime
-
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.timeutils import UtcDatetime
 from app.models.application import Plan
 
 
@@ -37,6 +36,6 @@ class ApplicationOut(BaseModel):
     plan: Plan
     is_active: bool
     owner_id: int
-    created_at: datetime
+    created_at: UtcDatetime
     quota: QuotaOut | None
     active_keys: int = 0

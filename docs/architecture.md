@@ -251,7 +251,7 @@ flowchart LR
 | Besoin | Choix | Justification |
 |---|---|---|
 | API | **FastAPI** | validation Pydantic, injection de dépendances (idéale pour chaîner authentification → permission → quota), OpenAPI généré |
-| Persistance | **SQLAlchemy 2** + SQLite (dev) | changement de base par simple `DATABASE_URL` ; contraintes déclaratives |
+| Persistance | **SQLAlchemy 2** + SQLite (dev) | changement de base par `DATABASE_URL` (+ pilote, ex. `psycopg`) ; contraintes déclaratives |
 | Mots de passe | **Argon2id** | recommandé par l'OWASP, résistant aux GPU |
 | Clés et refresh tokens | **HMAC-SHA256 + pepper** | jetons à haute entropie : un hachage lent est inutile ; le pepper hors base rend une copie de la base inexploitable |
 | Sessions | **JWT court + refresh opaque rotatif** | JWT vérifiable sans base ; refresh révocable et détecteur de vol |

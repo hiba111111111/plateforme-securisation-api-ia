@@ -58,7 +58,8 @@ Le portail a son **propre environnement** (il ne communique avec l'API que par H
 python -m venv .venv-frontend
 .venv-frontend\Scripts\activate
 pip install -r frontend/requirements.txt
-streamlit run frontend/app.py            # http://localhost:8501
+cd frontend
+streamlit run app.py                     # http://localhost:8501 (depuis frontend/ pour appliquer le thème)
 ```
 
 Variable `API_BASE_URL` (défaut `http://127.0.0.1:8000/api/v1`).
@@ -105,9 +106,11 @@ le contrat est servi par `GET /api/v1/docs/openapi` (permission `docs:read`).
 | POST | `/api/v1/auth/refresh` | refresh token | Rotation des jetons |
 | POST | `/api/v1/auth/logout` | JWT | Révoque le refresh token |
 | GET | `/api/v1/auth/me` | JWT | Profil courant |
+| PUT | `/api/v1/auth/password` | JWT | Changer son mot de passe (ancien + nouveau) ; toutes les sessions sont révoquées |
 | POST | `/api/v1/apps` | JWT | Créer une application (plan `free` + quota par défaut) |
 | GET | `/api/v1/apps` | JWT | Mes applications (`?scope=all` : admin) |
 | GET | `/api/v1/apps/{id}` | JWT, propriétaire ou admin | Détail |
+| DELETE | `/api/v1/apps/{id}` | JWT, propriétaire ou admin (`?reason=`, tracé) | Supprimer l'application, ses clés et son quota (journaux conservés) |
 | POST | `/api/v1/keys` | JWT, propriétaire | Générer une clé — **affichée une seule fois** |
 | GET | `/api/v1/keys` | JWT | Mes clés (préfixe uniquement) |
 | DELETE | `/api/v1/keys/{id}` | JWT, propriétaire ou admin | Révocation immédiate |
@@ -123,13 +126,16 @@ le contrat est servi par `GET /api/v1/docs/openapi` (permission `docs:read`).
 | PATCH | `/api/v1/admin/users/{id}/role` | **admin** | Changer le rôle |
 | POST | `/api/v1/admin/users/{id}/unlock` | **admin** | Déverrouiller après force brute |
 | POST | `/api/v1/admin/users/{id}/revoke-sessions` | **admin** | Révoquer immédiatement toutes les sessions |
+| POST | `/api/v1/admin/users/{id}/reset-password` | **admin** | Mot de passe temporaire (affiché une fois), sessions révoquées, compte déverrouillé |
+| GET | `/api/v1/admin/audit` | **admin** | Journal d'audit des actions d'administration (`?action=`, paginé) |
 | PATCH | `/api/v1/admin/apps/{id}/status` | **admin** | Suspendre / réactiver une application |
 | PATCH | `/api/v1/admin/apps/{id}/plan` | **admin** | Changer le plan (free / pro / enterprise) |
 | POST | `/api/v1/admin/apps/{id}/revoke-keys` | **admin** | Révoquer toutes les clés d'une application |
 
 ### Conservation des données
 Les journaux d'usage sont conservés `USAGE_LOG_RETENTION_DAYS` jours (90 par défaut) puis purgés
-au démarrage. Ils ne contiennent ni secret ni texte analysé ; l'adresse IP n'est visible que par l'admin.
+au démarrage et une fois par jour. Au démarrage, les compteurs de quota du jour sont recalculés
+depuis ces journaux : un redémarrage ne remet pas les quotas à zéro. Ils ne contiennent ni secret ni texte analysé ; l'adresse IP n'est visible que par l'admin.
 
 ### Appeler le service IA
 
@@ -231,7 +237,30 @@ scripts/         installation, lancement, génération du .env, démonstration
 | [docs/demo.md](docs/demo.md) | script de démonstration et questions probables |
 | [docs/preparation_soutenance.md](docs/preparation_soutenance.md) | préparation de la soutenance : qui dit quoi, glossaire, questions du jury, checklist |
 | [docs/architecture_3d.html](docs/architecture_3d.html) | architecture 3D interactive (à ouvrir dans le navigateur, fonctionne hors ligne) |
+| [docs/documentation_complete.html](docs/documentation_complete.html) | documentation complète et interactive : architecture, code, base, API, écrans, chaque fichier, questions du jury (hors ligne) |
+
+## Déploiement en HTTPS
+
+L'application ne gère pas TLS elle-même : en production, un proxy inverse termine HTTPS et
+l'API comme le portail n'écoutent que sur `127.0.0.1`. Deux exemples prêts à adapter :
+
+- [`deploy/Caddyfile`](deploy/Caddyfile) : certificats Let's Encrypt automatiques ;
+- [`deploy/nginx.conf`](deploy/nginx.conf) : avec certbot.
+
+Réglages à prévoir dans `.env` : `ENVIRONMENT=production` (HSTS, Swagger masqué, mode benchmark
+interdit), `CORS_ORIGINS=https://votre-portail`. Lancer le portail avec `PORTAL_TRUST_PROXY=1`
+pour qu'il lise l'IP du visiteur transmise par le proxy, et l'API avec
+`--proxy-headers --forwarded-allow-ips 127.0.0.1`.
 
 ## Sécurité
 - Aucun secret dans le code : tout passe par `.env` (ignoré par Git).
 - L'application refuse de démarrer si `JWT_SECRET_KEY` ou `API_KEY_PEPPER` manquent ou font moins de 32 caractères.
+- Force brute : 5 échecs bloquent le couple **e-mail + adresse IP** pendant 15 min. Le vrai
+  propriétaire peut encore se connecter depuis chez lui, et un e-mail inconnu répond comme un vrai
+  compte. Le portail transmet l'IP réelle du navigateur ; l'API ne la croit que si l'appel porte le
+  secret partagé `PORTAL_PROXY_SECRET` (créé par `scripts/generate_env.py`).
+- Session du portail : les jetons restent sur le serveur Streamlit. Le navigateur ne reçoit qu'un
+  identifiant aléatoire (cookie `apisec_sid`, `SameSite=Strict`, lié au navigateur) qui permet de
+  rester connecté après F5 ; il est effacé à la déconnexion.
+- Toutes les actions d'administration sont inscrites dans la table `audit_logs` (page
+  « Journal d'audit »), dans la même transaction que l'action.

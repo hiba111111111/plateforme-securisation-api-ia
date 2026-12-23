@@ -1,3 +1,4 @@
+from app.core.timeutils import UtcDatetime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.permissions import Role
@@ -36,3 +37,24 @@ class PlanUpdate(BaseModel):
 
     plan: Plan
     apply_default_quota: bool = True  # remplace le quota par celui du plan
+
+
+class PasswordReset(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = Field(default=None, max_length=255)
+
+
+class AuditOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: UtcDatetime
+    admin_id: int | None
+    admin_email: str
+    action: str
+    target_type: str
+    target_id: int | None
+    target_label: str | None
+    reason: str | None
+    details: str | None

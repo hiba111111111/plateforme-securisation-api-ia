@@ -11,13 +11,22 @@ if msg := st.session_state.pop("apps_admin_flash", None):
     st.toast(msg, icon=":material/check:")
 
 apps_res = api.get("/apps", params={"scope": "all"})
-users_res = api.get("/admin/users", params={"page_size": 100})
 usage_res = api.get("/usage", params={"scope": "all", "period": "day"})
 if not apps_res.ok:
     show_error(apps_res)
     st.stop()
 
-owners = {u["id"]: u["email"] for u in (users_res.data or {}).get("items", [])}
+# Tous les propriétaires, page par page (l'API renvoie au plus 100 utilisateurs à la fois)
+owners: dict[int, str] = {}
+page = 1
+while True:
+    users_res = api.get("/admin/users", params={"page": page, "page_size": 100})
+    if not users_res.ok:
+        break
+    owners.update({u["id"]: u["email"] for u in users_res.data["items"]})
+    if page * 100 >= users_res.data["total"]:
+        break
+    page += 1
 usage = {a["id"]: a for a in (usage_res.data or {}).get("applications", [])}
 apps = apps_res.data
 
@@ -32,9 +41,9 @@ st.dataframe(pd.DataFrame([{
     "Quota (min / h / jour)": f"{a['quota']['per_minute']} / {a['quota']['per_hour']} / "
                               f"{a['quota']['per_day']}",
     "Appels 24 h": usage.get(a["id"], {}).get("calls_in_period", 0),
-    "Conso. minute": (usage.get(a["id"], {}).get("quota", {}).get("minute", {}).get("ratio") or 0),
+    "Conso. minute": 100 * (usage.get(a["id"], {}).get("quota", {}).get("minute", {}).get("ratio") or 0),
 } for a in apps]), hide_index=True, use_container_width=True, column_config={
-    "Conso. minute": st.column_config.ProgressColumn(min_value=0, max_value=1, format="%.0f%%"),
+    "Conso. minute": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.0f%%"),
 })
 
 labels = {a["id"]: f"#{a['id']} {a['name']} ({owners.get(a['owner_id'], '?')})" for a in apps}
@@ -84,7 +93,11 @@ with c3, st.form("app_status"):
         st.markdown("**Suspendre l'application**")
         st.caption("Toutes ses clés sont refusées (403) jusqu'à réactivation.")
         reason = st.text_input("Motif", max_chars=255)
+        confirm = st.checkbox("Je confirme la suspension")
         if st.form_submit_button("Suspendre"):
+            if not confirm:
+                st.warning("Cochez la case de confirmation.")
+                st.stop()
             _run(api.patch(f"/admin/apps/{target['id']}/status",
                            json={"is_active": False, "reason": reason or None}),
                  f"{target['name']} suspendue.")
@@ -105,5 +118,25 @@ with c4, st.form("revoke_all"):
             res = api.post(f"/admin/apps/{target['id']}/revoke-keys")
             if res.ok:
                 st.session_state["apps_admin_flash"] = f"{res.data['revoked']} clé(s) révoquée(s)."
+                st.rerun()
+            show_error(res)
+
+# ---------------- Suppression ----------------
+with st.form("delete_app"):
+    st.markdown("**Supprimer l'application**")
+    st.caption("Irréversible : l'application, ses clés et son quota sont supprimés. L'historique "
+               "des appels est conservé. L'action est inscrite au journal d'audit.")
+    reason = st.text_input("Motif (obligatoire)", max_chars=255, key="del_reason")
+    typed = st.text_input(f"Tapez le nom de l'application pour confirmer : {target['name']}",
+                          key="del_confirm")
+    if st.form_submit_button("Supprimer définitivement"):
+        if not reason.strip():
+            st.warning("Indiquez un motif.")
+        elif typed.strip() != target["name"]:
+            st.warning("Le nom saisi ne correspond pas.")
+        else:
+            res = api.delete(f"/apps/{target['id']}", params={"reason": reason.strip()})
+            if res.ok:
+                st.session_state["apps_admin_flash"] = f"Application {target['name']} supprimée."
                 st.rerun()
             show_error(res)

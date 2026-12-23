@@ -7,6 +7,8 @@
 5. Journalisation de l'appel dans usage_logs — SANS aucun secret :
    ni corps, ni query string, ni en-têtes Authorization / X-API-Key.
 """
+import hmac
+import ipaddress
 import logging
 import time
 import uuid
@@ -24,7 +26,7 @@ from app.models import UsageLog
 
 logger = logging.getLogger("apisec.gateway")
 
-AUTH_LIMITED_PATHS = {"/auth/login", "/auth/register", "/auth/refresh"}
+AUTH_LIMITED_PATHS = {"/auth/login", "/auth/register", "/auth/refresh", "/auth/password"}
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -49,6 +51,22 @@ def _endpoint_template(request: Request) -> str:
     return path or request.url.path
 
 
+def resolve_client_ip(request: Request, settings) -> str | None:
+    """IP du client. X-Forwarded-For n'est cru QUE s'il vient du portail (secret partagé) :
+    sinon n'importe qui pourrait choisir son IP et contourner la limite par adresse."""
+    peer = request.client.host if request.client else None
+    secret = settings.PORTAL_PROXY_SECRET
+    given = request.headers.get("x-portal-secret")
+    forwarded = request.headers.get("x-forwarded-for")
+    if secret and given and forwarded and hmac.compare_digest(given.encode(), secret.encode()):
+        candidate = forwarded.split(",")[0].strip()
+        try:
+            return str(ipaddress.ip_address(candidate))
+        except ValueError:
+            logger.warning("X-Forwarded-For invalide ignoré")
+    return peer
+
+
 def _write_usage_log(entry: dict) -> None:
     try:
         with database.SessionLocal() as db:
@@ -71,12 +89,16 @@ class GatewayMiddleware(BaseHTTPMiddleware):
         start = time.perf_counter()
         state = request.state
         state.request_id = str(uuid.uuid4())
-        client_ip = request.client.host if request.client else None
+        client_ip = resolve_client_ip(request, settings)
+        state.client_ip = client_ip  # utilisé aussi par la connexion (blocage par e-mail + IP)
 
         response = await self._guarded_call(request, call_next, settings, client_ip)
 
         duration_ms = (time.perf_counter() - start) * 1000
         self._decorate(response, state, duration_ms, settings)
+
+        if request.url.path == f"{self.api_prefix}/health":
+            return response  # sonde technique : ne doit pas fausser les statistiques
 
         await run_in_threadpool(
             _write_usage_log,
@@ -107,9 +129,13 @@ class GatewayMiddleware(BaseHTTPMiddleware):
             state.error_code = "PAYLOAD_TOO_LARGE"
             return _error(413, "PAYLOAD_TOO_LARGE", "Corps de requête trop volumineux")
 
+        if not length and request.headers.get("transfer-encoding"):
+            state.error_code = "LENGTH_REQUIRED"  # corps « chunked » : taille inconnue
+            return _error(411, "LENGTH_REQUIRED", "En-tête Content-Length requis")
+
         # --- Limitation par IP sur l'authentification ---
         sub_path = request.url.path.removeprefix(settings.API_V1_PREFIX)
-        if request.method == "POST" and sub_path in AUTH_LIMITED_PATHS:
+        if request.method in ("POST", "PUT") and sub_path in AUTH_LIMITED_PATHS:
             result = auth_ip_limiter.hit(
                 f"ip:{client_ip}:{sub_path}", {"minute": settings.AUTH_RATE_LIMIT_PER_MINUTE}
             )

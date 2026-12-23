@@ -17,7 +17,9 @@ function Invoke-Step($Message, [scriptblock]$Action) {
 
 $py = (Get-Command python -ErrorAction Stop).Source
 $version = & $py -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
-if ([version]$version -lt [version]"3.11") { throw "Python 3.11 ou plus requis (trouvé $version)" }
+if ([version]$version -lt [version]"3.11" -or [version]$version -gt [version]"3.12") {
+    throw "Python 3.11 ou 3.12 requis : torch 2.5.1 n'existe pas pour $version"
+}
 
 if (-not (Test-Path .venv)) { Invoke-Step "Création de .venv" { & $py -m venv .venv } }
 Invoke-Step "Dépendances backend (dont PyTorch CPU, ~1 Go)" {

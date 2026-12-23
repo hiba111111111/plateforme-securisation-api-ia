@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 import api_client as api
-from ui import PERIOD_LABELS, WINDOW_LABELS, page_header, plan_badge, show_error, status_badge
+from ui import PERIOD_LABELS, WINDOW_LABELS, activity_chart, page_header, plan_badge, show_error, status_badge
 
 page_header("Tableau de bord", "Consommation de vos applications, refus et quotas.")
 
@@ -56,11 +56,7 @@ left, right = st.columns([2, 1])
 with left:
     st.subheader("Activité")
     if d["timeline"]:
-        df = pd.DataFrame(d["timeline"])
-        df["bucket"] = pd.to_datetime(df["bucket"]).dt.tz_convert(None)
-        df["Acceptés"] = df["calls"] - df["refused"]
-        df = df.rename(columns={"refused": "Refusés"}).set_index("bucket")
-        st.bar_chart(df[["Acceptés", "Refusés"]], color=["#2563EB", "#DC2626"])
+        activity_chart(d["timeline"])
     else:
         st.caption("Aucun appel sur la période.")
 with right:

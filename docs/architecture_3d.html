@@ -124,7 +124,7 @@ footer{color:var(--mute);font-size:14px}
   <div><b>16 ms</b><span>pour refuser un appel hors quota, sans toucher au modèle</span></div>
   <div><b>5 · 8 · 14</b><span>permissions : consommateur, développeur, administrateur</span></div>
   <div><b>0 / 11</b><span>secrets retrouvés dans les journaux et la base</span></div>
-  <div><b>212</b><span>tests automatisés, 97 % du backend couvert</span></div>
+  <div><b>275</b><span>tests automatisés, 97 % du backend couvert</span></div>
  </div>
 </div></section>
 
@@ -154,7 +154,7 @@ const floors=[
   {id:"r-apps",name:"apps · keys",short:"applications, clés",d:"Créer une application, générer une clé (affichée une fois), lister les clés (préfixe seul), révoquer une clé (DELETE → 204).",file:"backend/app/api/v1/applications.py · keys.py"},
   {id:"r-usage",name:"usage · quotas",short:"supervision",d:"Statistiques d'usage, historique détaillé (développeur et admin), modification des quotas par l'admin.",file:"backend/app/api/v1/usage.py · quotas.py"},
   {id:"r-admin",name:"admin",short:"utilisateurs, apps",d:"Suspendre, réactiver, changer de rôle, déverrouiller, révoquer les sessions, changer de plan, révoquer toutes les clés d'une application.",codes:"409 CANNOT_MODIFY_SELF",file:"backend/app/api/v1/admin.py"},
-  {id:"r-ai",name:"ai/sentiment",short:"le service protégé",d:"L'endpoint intelligent : texte de 1 à 2 000 caractères, au moins une lettre. Protégé par clé API et quota.",codes:"422 · 503 MODEL_LOADING",file:"backend/app/api/v1/ai.py"},
+  {id:"r-ai",name:"ai/sentiment",short:"le service protégé",d:"L'endpoint intelligent : texte de 1 à 2 000 caractères, au moins une lettre. Protégé par clé API et quota.",codes:"422 VALIDATION_ERROR · 503 AI_SERVICE_UNAVAILABLE (+ Retry-After: 30 pendant le chargement)",file:"backend/app/api/v1/ai.py"},
   {id:"r-docs",name:"docs",short:"OpenAPI",d:"La documentation OpenAPI, réservée aux développeurs en production.",file:"backend/app/api/v1/docs.py"}]},
  {name:"Services",sub:"règles métier",f:"#5a7f86",n:3,chips:[
   {id:"s-auth",name:"AuthService",short:"Argon2id, verrouillage",d:"Hache les mots de passe en Argon2id, verrouille un compte 15 minutes après 5 échecs, fait tourner les refresh tokens et révoque toute la famille si un ancien est réutilisé.",codes:"401 INVALID_CREDENTIALS · 429 ACCOUNT_LOCKED",file:"backend/app/services/auth_service.py"},
@@ -163,7 +163,7 @@ const floors=[
   {id:"s-usage",name:"UsageService",short:"moyenne, p95",d:"Calcule appels, refus par motif, latence moyenne et p95, quotas consommés et chronologie.",file:"backend/app/services/usage_service.py"},
   {id:"s-admin",name:"AdminService",short:"audit",d:"Applique les décisions de l'admin, avec effet immédiat, et les inscrit au journal d'audit.",file:"backend/app/services/admin_service.py"}]},
  {name:"Repositories",sub:"accès aux données",f:"#6b8a90",n:3,chips:[
-  {id:"repo",name:"SQLAlchemy 2",short:"requêtes paramétrées",d:"Une classe par table. Requêtes paramétrées, donc pas d'injection SQL. Passage à PostgreSQL en changeant DATABASE_URL.",file:"backend/repositories/"},
+  {id:"repo",name:"SQLAlchemy 2",short:"requêtes paramétrées",d:"Une classe par table. Requêtes paramétrées, donc pas d'injection SQL. Passage à PostgreSQL : changer DATABASE_URL et installer le pilote psycopg.",file:"backend/repositories/"},
   {id:"repo-k",name:"Clés et jetons",short:"recherche par préfixe",d:"Retrouve une clé par son préfixe indexé en une requête ; date de dernier usage écrite au plus une fois par minute (correction issue du test de charge).",file:"backend/repositories/api_key_repository.py"},
   {id:"repo-u",name:"Usage",short:"agrégats",d:"Requêtes d'agrégation pour le tableau de bord et l'historique paginé.",file:"backend/repositories/usage_repository.py"}]},
  {name:"Données et IA",sub:"le cœur protégé",f:"#294a50",n:3,chips:[

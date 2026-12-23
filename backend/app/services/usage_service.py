@@ -80,7 +80,7 @@ class UsageService:
         gateway = [r.gateway_ms for r in rows if r.gateway_ms is not None]
         inference = [r.inference_ms for r in rows if r.inference_ms is not None]
 
-        timeline: dict[str, dict] = defaultdict(lambda: {"calls": 0, "refused": 0})
+        timeline: dict[str, dict] = defaultdict(lambda: {"calls": 0, "refused": 0, "errors": 0})
         by_endpoint: dict[str, dict] = defaultdict(lambda: {"calls": 0, "refused": 0, "durations": []})
         calls_per_app: Counter = Counter()
         for r in rows:
@@ -89,7 +89,9 @@ class UsageService:
             b["calls"] += 1
             e["calls"] += 1
             e["durations"].append(r.duration_ms)
-            if r.status_code >= 400:
+            if r.status_code >= 500:
+                b["errors"] += 1
+            elif r.status_code >= 400:
                 b["refused"] += 1
                 e["refused"] += 1
             if r.application_id is not None:

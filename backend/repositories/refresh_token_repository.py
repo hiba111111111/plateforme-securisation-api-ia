@@ -17,6 +17,15 @@ class RefreshTokenRepository:
         self.db.flush()
         return token
 
+    def consume(self, token_id: int) -> bool:
+        """Révoque le jeton en UNE requête : faux s'il l'était déjà (deux renouvellements simultanés)."""
+        result = self.db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.id == token_id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=utcnow())
+        )
+        return result.rowcount == 1
+
     def revoke_all_for_user(self, user_id: int) -> int:
         result = self.db.execute(
             update(RefreshToken)

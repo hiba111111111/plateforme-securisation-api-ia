@@ -24,7 +24,7 @@ on montre qu'elle est identifiée, limitée, tracée, et qu'on peut lui couper l
 1. *S'inscrire* : `demo@groupe13.ma`, rôle **Développeur**, mot de passe faible `abc` →
    message de validation (politique de mot de passe).
 2. Mot de passe valide → connexion.
-3. **Montrer le menu** : 5 pages. *« Un consommateur n'en verrait que 3, l'admin 8 : le menu
+3. **Montrer le menu** : 6 pages. *« Un consommateur n'en verrait que 4, l'admin 10 : le menu
    est construit à partir des permissions renvoyées par l'API, et l'API les revérifie. »*
 
 ### 2. Application et clé — 1 min 30
@@ -77,7 +77,7 @@ jamais appelé pour un appel refusé. »*
 ### 7. Conclusion — 30 s
 
 Ouvrir `docs/rapport_performance.md` : *« Le contrôle d'accès représente 1 % du temps
-d'un appel IA, +4 % sur le p95. 212 tests automatisés, 97 % de couverture, aucun secret
+d'un appel IA, +4 % sur le p95. 275 tests automatisés, 97 % de couverture, aucun secret
 dans les journaux, vérifié sur serveur réel. »*
 
 ## Questions probables du jury

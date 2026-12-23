@@ -8,9 +8,10 @@ Vérification puis incrémentation sous verrou : soit toutes les fenêtres
 acceptent l'appel et toutes sont incrémentées, soit l'appel est refusé et
 AUCUN compteur ne bouge (un appel refusé ne consomme pas de quota).
 
-Limite connue (documentée dans le rapport) : stockage en mémoire, donc
-compteurs remis à zéro au redémarrage et non partagés entre plusieurs
-instances. En production : même interface avec Redis (INCR + EXPIRE).
+Stockage en mémoire : au démarrage, les compteurs des fenêtres en cours sont
+reconstruits depuis usage_logs (restore), donc un redémarrage ne remet plus les
+quotas à zéro. Limite restante : compteurs non partagés entre plusieurs instances.
+En production : même interface avec Redis (INCR + EXPIRE).
 """
 import threading
 import time
@@ -36,6 +37,7 @@ class RateLimitResult:
     allowed: bool
     windows: list[WindowState]
     exceeded: WindowState | None = None
+    slots: tuple = ()  # compteurs incrémentés, pour refund()
 
     @property
     def most_restrictive(self) -> WindowState:
@@ -82,8 +84,16 @@ class FixedWindowRateLimiter:
                 self._counts[slot] = self._counts.get(slot, 0) + 1
             self._purge(now)
             return RateLimitResult(
-                True, [WindowState(s.window, s.limit, s.used + 1, s.reset_at) for s in states]
+                True, [WindowState(s.window, s.limit, s.used + 1, s.reset_at) for s in states],
+                slots=tuple(slots),
             )
+
+    def refund(self, result: RateLimitResult) -> None:
+        """Rend l'appel au client quand le service n'a pas pu le traiter (ex. 503 du modèle IA)."""
+        with self._lock:
+            for slot in result.slots:
+                if self._counts.get(slot, 0) > 0:
+                    self._counts[slot] -= 1
 
     def usage(self, key: str, windows: list[str]) -> dict[str, int]:
         """Consommation courante, sans incrémenter (pour la supervision)."""
@@ -93,6 +103,17 @@ class FixedWindowRateLimiter:
                 w: self._counts.get((key, w, int(now // WINDOWS[w]) * WINDOWS[w]), 0)
                 for w in windows
             }
+
+    def restore(self, key: str, timestamps: list[float]) -> None:
+        """Recompte des appels déjà acceptés (horodatages Unix) dans les fenêtres en cours."""
+        now = self._clock()
+        with self._lock:
+            for window, size in WINDOWS.items():
+                start = int(now // size) * size
+                n = sum(1 for t in timestamps if start <= t <= now)
+                if n:
+                    slot = (key, window, start)
+                    self._counts[slot] = self._counts.get(slot, 0) + n
 
     def reset(self) -> None:
         with self._lock:

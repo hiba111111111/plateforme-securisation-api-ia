@@ -50,6 +50,7 @@ def require_api_key(
         {"minute": quota.per_minute, "hour": quota.per_hour, "day": quota.per_day},
     )
     state.rate_limit_headers = result.headers()
+    state.quota_result = result  # pour rendre l'appel si le service échoue (503)
     # Termine la transaction : la connexion retourne au pool AVANT l'inférence.
     # Sinon chaque requête garde une connexion pendant qu'elle attend le modèle,
     # et le pool s'épuise sous charge (mesuré : passerelle 5 ms → 200 ms à 20 utilisateurs).

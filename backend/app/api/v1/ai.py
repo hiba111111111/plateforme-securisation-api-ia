@@ -1,5 +1,6 @@
 """Services intelligents exposés derrière la passerelle (clé API + quota)."""
 import logging
+import threading
 import time
 
 from fastapi import APIRouter, Depends, Request
@@ -7,12 +8,18 @@ from fastapi import APIRouter, Depends, Request
 from ai.sentiment import LABELS_FR, LIMITATIONS, ModelStatus, SentimentAnalyzer, build_prediction
 from app.api.gateway import require_api_key
 from app.core.config import get_settings
+from app.core.rate_limiter import quota_limiter
 from app.core.responses import AppError, success
 from app.models import ApiKey
 from schemas.ai import SentimentRequest
 
 router = APIRouter(prefix="/ai", tags=["Services IA"])
 logger = logging.getLogger("apisec.ai")
+
+# Appels IA en même temps (en cours + en attente). Au-delà : 503 immédiat, pour garder
+# des threads libres (Starlette en a 40) pour le portail et /health.
+MAX_CONCURRENT_AI = 25
+_slots = threading.BoundedSemaphore(MAX_CONCURRENT_AI)
 
 
 def get_analyzer(request: Request) -> SentimentAnalyzer | None:
@@ -35,7 +42,13 @@ def analyze_sentiment(
     _key: ApiKey = Depends(require_api_key),
     analyzer: SentimentAnalyzer | None = Depends(get_analyzer),
 ):
-    return run_sentiment(data, request, analyzer)
+    try:
+        return run_sentiment(data, request, analyzer)
+    except AppError as exc:
+        result = getattr(request.state, "quota_result", None)
+        if exc.status_code == 503 and result is not None:
+            quota_limiter.refund(result)  # service indisponible : l'appel n'est pas décompté
+        raise
 
 
 def run_sentiment(
@@ -55,6 +68,9 @@ def run_sentiment(
         )
 
     settings = get_settings()
+    if not _slots.acquire(blocking=False):
+        raise AppError(503, "AI_SERVICE_BUSY", "Service IA surchargé, réessayez.",
+                       headers={"Retry-After": "2"})
     start = time.perf_counter()
     try:
         if hasattr(analyzer, "predict_timed"):
@@ -66,6 +82,8 @@ def run_sentiment(
     except Exception:
         logger.exception("Échec de l'inférence")  # le texte analysé n'est jamais journalisé
         raise AppError(503, "AI_SERVICE_UNAVAILABLE", "Erreur du service IA.")
+    finally:
+        _slots.release()
     request.state.inference_ms = inference_ms  # calcul pur, hors file d'attente
 
     prediction = build_prediction(

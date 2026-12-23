@@ -52,6 +52,20 @@ class UsageRepository:
         )
         return list(items), total
 
+    def quota_consuming_calls_since(self, since: datetime) -> list[tuple[int, datetime]]:
+        """(application_id, horodatage) des appels qui ont consommé du quota : authentifiés
+        par clé API et ni refusés avant le quota (401, 403, 429) ni en erreur serveur (rendus)."""
+        rows = self.db.execute(
+            select(UsageLog.application_id, UsageLog.timestamp).where(
+                UsageLog.timestamp >= since,
+                UsageLog.application_id.is_not(None),
+                UsageLog.auth_method == "api_key",
+                UsageLog.status_code < 500,
+                UsageLog.status_code.not_in((401, 403, 429)),
+            )
+        )
+        return list(rows.all())
+
     def purge_before(self, cutoff: datetime) -> int:
         result = self.db.execute(delete(UsageLog).where(UsageLog.timestamp < cutoff))
         self.db.commit()

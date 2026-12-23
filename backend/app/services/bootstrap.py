@@ -19,6 +19,13 @@ def ensure_admin(db: Session) -> User | None:
     repo = UserRepository(db)
     existing = repo.get_by_email(settings.ADMIN_EMAIL)
     if existing:
+        if existing.role != Role.ADMIN:
+            # On ne promeut JAMAIS automatiquement un compte ordinaire : quelqu'un a pu
+            # s'inscrire avec cette adresse avant le premier démarrage.
+            raise RuntimeError(
+                "ADMIN_EMAIL correspond à un compte non administrateur : aucun admin n'a été créé. "
+                "Changez ADMIN_EMAIL dans .env ou corrigez ce compte."
+            )
         return existing
     admin = User(
         email=settings.ADMIN_EMAIL.strip().lower(),

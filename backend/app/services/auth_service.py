@@ -17,6 +17,7 @@ from app.core.security import (
 )
 from app.core.timeutils import as_aware, utcnow
 from app.models import RefreshToken, User
+from repositories.login_failure_repository import LoginFailureRepository
 from repositories.refresh_token_repository import RefreshTokenRepository
 from repositories.user_repository import UserRepository
 from schemas.auth import LoginRequest, RegisterRequest, TokenPair
@@ -35,6 +36,7 @@ class AuthService:
         self.db = db
         self.users = UserRepository(db)
         self.tokens = RefreshTokenRepository(db)
+        self.failures = LoginFailureRepository(db)
 
     # ---------- Inscription ----------
     def register(self, data: RegisterRequest) -> User:
@@ -56,12 +58,18 @@ class AuthService:
         return user
 
     # ---------- Connexion ----------
-    def login(self, data: LoginRequest) -> tuple[User, TokenPair]:
+    def login(self, data: LoginRequest, ip: str | None = None) -> tuple[User, TokenPair]:
+        """Le compteur d'échecs est tenu par couple (e-mail, IP) : 5 échecs bloquent CETTE
+        adresse pour CE compte pendant 15 min, sans bloquer le vrai propriétaire ailleurs."""
+        email = data.email.strip().lower()
+        ip = ip or "inconnue"
         user = self.users.get_by_email(data.email)
         now = utcnow()
 
-        if user and as_aware(user.locked_until) and as_aware(user.locked_until) > now:
-            retry_after = int((as_aware(user.locked_until) - now).total_seconds()) + 1
+        failure = self.failures.get(email, ip)
+        locked = as_aware(failure.locked_until) if failure else None
+        if locked and locked > now:
+            retry_after = int((locked - now).total_seconds()) + 1
             raise AppError(
                 429,
                 "ACCOUNT_LOCKED",
@@ -71,15 +79,15 @@ class AuthService:
 
         # verify_password s'exécute même si l'utilisateur n'existe pas (temps constant)
         if not verify_password(data.password, user.password_hash if user else None):
-            if user:
-                self._register_failed_attempt(user)
+            self._register_failed_attempt(email, ip, user)  # e-mail inconnu compris
             raise _INVALID_CREDENTIALS
 
         if not user.is_active:
             raise AppError(403, "ACCOUNT_DISABLED", "Ce compte est désactivé")
 
+        self.failures.clear(email, ip)
         user.failed_login_attempts = 0
-        user.locked_until = None
+        user.locked_until = self.failures.latest_lock(email)  # verrous d'autres adresses
         user.last_login_at = now
         if password_needs_rehash(user.password_hash):
             user.password_hash = hash_password(data.password)
@@ -89,13 +97,38 @@ class AuthService:
         logger.info("Connexion réussie user_id=%s", user.id)
         return user, pair
 
-    def _register_failed_attempt(self, user: User) -> None:
-        user.failed_login_attempts += 1
-        if user.failed_login_attempts >= settings.MAX_LOGIN_ATTEMPTS:
-            user.locked_until = utcnow() + timedelta(minutes=settings.LOCKOUT_MINUTES)
-            user.failed_login_attempts = 0
-            logger.warning("Compte verrouillé (force brute) user_id=%s", user.id)
+    def _register_failed_attempt(self, email: str, ip: str, user: User | None) -> None:
+        row = self.failures.get_or_create(email, ip)
+        row.failures = (row.failures or 0) + 1
+        row.updated_at = utcnow()
+        if user is not None:
+            user.failed_login_attempts = (user.failed_login_attempts or 0) + 1  # statistique
+        if row.failures >= settings.MAX_LOGIN_ATTEMPTS:
+            row.locked_until = utcnow() + timedelta(minutes=settings.LOCKOUT_MINUTES)
+            row.failures = 0
+            if user is not None:
+                # Affichage admin : « verrouillé depuis au moins une adresse »
+                user.locked_until = row.locked_until
+                logger.warning("Verrouillage (force brute) user_id=%s pour une adresse", user.id)
+        try:
+            self.db.commit()
+        except IntegrityError:  # deux échecs simultanés ont créé la même ligne
+            self.db.rollback()
+
+    # ---------- Mot de passe ----------
+    def change_password(self, user: User, current: str, new: str) -> None:
+        """Vérifie l'ancien mot de passe, puis révoque TOUTES les sessions (y compris
+        celle-ci) : un voleur de session est déconnecté en même temps."""
+        if not verify_password(current, user.password_hash):
+            raise AppError(401, "INVALID_CREDENTIALS", "Mot de passe actuel incorrect")
+        if verify_password(new, user.password_hash):
+            raise AppError(422, "PASSWORD_UNCHANGED",
+                           "Le nouveau mot de passe doit être différent de l'actuel")
+        user.password_hash = hash_password(new)
+        user.token_version = (user.token_version or 0) + 1
+        self.tokens.revoke_all_for_user(user.id)
         self.db.commit()
+        logger.info("Mot de passe changé user_id=%s (sessions révoquées)", user.id)
 
     # ---------- Renouvellement (rotation) ----------
     def refresh(self, raw_token: str) -> TokenPair:
@@ -107,6 +140,9 @@ class AuthService:
             # Réutilisation d'un jeton déjà consommé : signe de vol probable.
             # On révoque toute la « famille » de jetons de l'utilisateur.
             self.tokens.revoke_all_for_user(stored.user_id)
+            owner = self.users.get(stored.user_id)
+            if owner is not None:  # invalide aussi les JWT déjà émis
+                owner.token_version = (owner.token_version or 0) + 1
             self.db.commit()
             logger.warning("Réutilisation de refresh token détectée user_id=%s", stored.user_id)
             raise _INVALID_REFRESH
@@ -118,7 +154,11 @@ class AuthService:
         if user is None or not user.is_active:
             raise AppError(403, "ACCOUNT_DISABLED", "Ce compte est désactivé")
 
-        stored.revoked_at = utcnow()  # rotation : l'ancien jeton devient inutilisable
+        # Rotation : l'ancien jeton devient inutilisable. Révocation atomique : si une autre
+        # requête vient de le consommer (course), celle-ci échoue sans émettre de jetons.
+        if not self.tokens.consume(stored.id):
+            self.db.rollback()
+            raise _INVALID_REFRESH
         pair = self._issue_tokens(user)
         self.db.commit()
         return pair

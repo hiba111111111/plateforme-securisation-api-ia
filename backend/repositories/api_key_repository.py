@@ -1,6 +1,7 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.timeutils import utcnow
 from app.models import ApiKey, Application, KeyStatus
 
 
@@ -21,7 +22,11 @@ class ApiKeyRepository:
         return self.db.scalar(
             select(func.count())
             .select_from(ApiKey)
-            .where(ApiKey.application_id == application_id, ApiKey.status == KeyStatus.ACTIVE)
+            .where(
+                ApiKey.application_id == application_id,
+                ApiKey.status == KeyStatus.ACTIVE,
+                or_(ApiKey.expires_at.is_(None), ApiKey.expires_at > utcnow()),
+            )
         )
 
     def list_for_owner(self, owner_id: int, application_id: int | None = None) -> list[ApiKey]:

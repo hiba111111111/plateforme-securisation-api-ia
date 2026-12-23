@@ -88,7 +88,7 @@ Légende des tests : fichiers `backend/tests/test_step*.py` ; « audit » = `loa
 | Affectation de masse (choisir son plan, ajouter des champs) | schémas Pydantic `extra="forbid"` ; le plan est fixé à `free` côté serveur | `test_user_cannot_choose_plan` |
 | Augmenter son propre quota | `PUT /quotas/{id}` exige `quota:update` (admin) | `test_non_admin_cannot_update_quota` |
 | Quota incohérent (minute > heure) | validateur Pydantic **et** contraintes `CHECK` en base | `test_quota_validation`, `test_quota_constraints_reject_incoherent_limits` |
-| Injection SQL | requêtes exclusivement via SQLAlchemy (paramétrées) | — (pas de SQL concaténé dans le code) |
+| Injection SQL | requêtes exclusivement via SQLAlchemy (paramétrées), entrées validées par Pydantic | `test_sql_injection_attempts_are_inert`, `test_user_search_escapes_sql_wildcards` |
 | Modification d'un JWT pour changer de rôle | signature ; de plus le rôle est **relu en base** à chaque requête | `test_tampered_jwt_rejected` |
 
 ### R — Répudiation

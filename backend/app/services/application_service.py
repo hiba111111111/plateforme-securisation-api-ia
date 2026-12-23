@@ -1,6 +1,7 @@
 """Gestion des applications clientes et contrôle de propriété (anti accès horizontal)."""
 import logging
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.permissions import Permission, has_permission
@@ -34,8 +35,12 @@ class ApplicationService:
         app.quota = Quota(
             per_minute=limits.per_minute, per_hour=limits.per_hour, per_day=limits.per_day
         )
-        self.apps.add(app)
-        self.db.commit()
+        try:
+            self.apps.add(app)
+            self.db.commit()
+        except IntegrityError:  # deux créations simultanées avec le même nom
+            self.db.rollback()
+            raise AppError(409, "APP_NAME_EXISTS", "Vous avez déjà une application avec ce nom")
         logger.info("Application créée app_id=%s owner_id=%s", app.id, owner.id)
         return app
 
@@ -48,6 +53,17 @@ class ApplicationService:
         if app.owner_id != user.id and not has_permission(user.role, admin_perm):
             raise APP_NOT_FOUND
         return app
+
+    def delete(self, user: User, app_id: int, reason: str | None = None) -> None:
+        """Supprime l'application, ses clés et son quota. Les journaux d'usage sont gardés
+        (application_id passe à NULL) : les statistiques passées restent justes."""
+        app = self.get_accessible(user, app_id, admin_perm=Permission.APP_MANAGE)
+        if app.owner_id != user.id:  # suppression par un admin : tracée
+            from app.services.admin_service import AdminService
+            AdminService(self.db)._audit(user, "delete_app", app, reason=reason)
+        self.db.delete(app)
+        self.db.commit()
+        logger.info("Application supprimée app_id=%s par user_id=%s", app_id, user.id)
 
     def get_owned(self, user: User, app_id: int) -> Application:
         """Strictement propriétaire (même l'admin ne crée pas de clé pour autrui)."""

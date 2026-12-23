@@ -61,7 +61,7 @@ Un appel refusé est **plus rapide** qu'un appel accepté : le quota est vérifi
 
 ## Interprétation
 
-- Le contrôle d'accès (clé API + quota) coûte **4.93 ms** côté serveur pour un utilisateur seul, et **22.61 ms** (p95 47.75 ms) sous 10 utilisateurs simultanés : la hausse vient de la contention sur la base SQLite et le GIL, partagés par toutes les requêtes.
+- Sur l'endpoint minimal `/bench/ping-protected`, le contrôle d'accès (clé API + quota) coûte **4.93 ms** côté serveur pour un utilisateur seul, et **22.61 ms** (p95 47.75 ms) sous 10 utilisateurs simultanés : la hausse vient de la contention sur la base SQLite et le GIL, partagés par toutes les requêtes.
 - Sur le service IA, ce coût est **faible devant l'inférence** : 1.0 % du temps serveur, soit un écart de p95 de +4.1 % entre version protégée et non protégée.
 - Quand la concurrence augmente, la latence croît surtout parce que l'inférence CPU est **sérialisée** (un seul modèle, un seul processus) : les requêtes attendent leur tour. Le débit plafonne donc au débit du modèle, pas de la passerelle.
 - Les 429 sont servis sans appeler le modèle : le quota protège la ressource coûteuse.

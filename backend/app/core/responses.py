@@ -62,6 +62,32 @@ _DEFAULT_CODES = {
 }
 
 
+_MESSAGES_FR = {
+    "missing": "Champ obligatoire",
+    "extra_forbidden": "Champ non autorisé",
+    "string_too_short": "Au moins {min_length} caractère(s)",
+    "string_too_long": "Au plus {max_length} caractères",
+    "string_pattern_mismatch": "Format ou caractères non autorisés",
+    "string_type": "Texte attendu",
+    "enum": "Valeur non autorisée",
+    "int_parsing": "Nombre entier attendu",
+    "int_type": "Nombre entier attendu",
+    "bool_parsing": "Valeur vrai / faux attendue",
+    "greater_than": "Doit être supérieur à {gt}",
+    "greater_than_equal": "Doit être supérieur ou égal à {ge}",
+    "less_than_equal": "Doit être inférieur ou égal à {le}",
+}
+
+
+def _message_fr(err: dict) -> str:
+    if "email address" in err["msg"]:
+        return "Adresse e-mail invalide"
+    if err["type"] == "value_error":
+        return err["msg"].removeprefix("Value error, ")
+    template = _MESSAGES_FR.get(err["type"])
+    return template.format(**err.get("ctx", {})) if template else "Valeur invalide"
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(request: Request, exc: AppError):
@@ -74,16 +100,25 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(request: Request, exc: RequestValidationError):
+        if any(e["type"] == "json_invalid" for e in exc.errors()):  # Annexe A.3
+            request.state.error_code = "BAD_REQUEST"
+            return JSONResponse(status_code=400, content=_error_body("BAD_REQUEST", "JSON mal formé"))
         request.state.error_code = "VALIDATION_ERROR"
         # On ne renvoie jamais la valeur saisie ("input") : elle peut contenir un mot de passe
         details = [
-            {"field": ".".join(str(p) for p in err["loc"] if p != "body"), "issue": err["msg"]}
+            {"field": ".".join(str(p) for p in err["loc"] if p != "body"), "issue": _message_fr(err)}
             for err in exc.errors()
         ]
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content=_error_body("VALIDATION_ERROR", "Données invalides", details),
         )
+
+    @app.exception_handler(OverflowError)
+    async def _overflow(request: Request, _: OverflowError):
+        # Entier trop grand pour la base (ex. /apps/10^30) : erreur du client, pas du serveur
+        request.state.error_code = "VALIDATION_ERROR"
+        return JSONResponse(status_code=422, content=_error_body("VALIDATION_ERROR", "Nombre trop grand"))
 
     @app.exception_handler(HTTPException)
     async def _http_error(request: Request, exc: HTTPException):

@@ -1,6 +1,7 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.timeutils import utcnow
 from app.models import ApiKey, Application, KeyStatus
 
 
@@ -34,21 +35,20 @@ class ApplicationRepository:
         )
 
     def name_exists(self, owner_id: int, name: str) -> bool:
-        return (
-            self.db.scalar(
-                select(Application.id).where(
-                    Application.owner_id == owner_id, func.lower(Application.name) == name.lower()
-                )
-            )
-            is not None
-        )
+        # casefold() en Python : lower() de SQLite ignore les lettres accentuées
+        names = self.db.scalars(select(Application.name).where(Application.owner_id == owner_id))
+        return any(n.casefold() == name.casefold() for n in names)
 
     def active_key_counts(self, app_ids: list[int]) -> dict[int, int]:
         if not app_ids:
             return {}
         rows = self.db.execute(
             select(ApiKey.application_id, func.count())
-            .where(ApiKey.application_id.in_(app_ids), ApiKey.status == KeyStatus.ACTIVE)
+            .where(
+                ApiKey.application_id.in_(app_ids),
+                ApiKey.status == KeyStatus.ACTIVE,
+                or_(ApiKey.expires_at.is_(None), ApiKey.expires_at > utcnow()),
+            )
             .group_by(ApiKey.application_id)
         )
         return dict(rows.all())

@@ -215,6 +215,9 @@ def test_quota_change_takes_effect_immediately(client, db_session, app_id, api_k
 
 def test_login_rate_limited_per_ip(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "AUTH_RATE_LIMIT_PER_MINUTE", 3)
+    # Horloge figée : les 4 appels restent dans la même minute (sinon test instable)
+    from app.core.rate_limiter import auth_ip_limiter
+    monkeypatch.setattr(auth_ip_limiter, "_clock", lambda: 60.0 * 1_000_000 + 1)
     for _ in range(3):
         assert login(client, email="x@demo.io", password="Wrong1234AB").status_code == 401
     r = login(client, email="other@demo.io", password=PWD)  # autre compte, même IP
